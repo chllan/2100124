@@ -1,0 +1,587 @@
+/* Floral-world visual layer; the existing collection and administrator logic stays intact. */
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 90% 0%,#e6eddf 0%,transparent 38%),#f6f5ee;}
+.top{padding:16px 0 12px}
+.top .brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand-lockup{display:flex;align-items:center;gap:10px;color:#354b39;font-size:1.05rem;font-weight:750;line-height:1.2;letter-spacing:.04em}
+.brand-lockup small{display:block;font-size:.69rem;color:#70806f;letter-spacing:.1em;font-weight:500;margin-top:4px}
+.brand-lockup h1{margin:0;color:#354b39;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(1.05rem,4vw,1.2rem);font-weight:700;letter-spacing:.05em;white-space:nowrap}
+.mark{position:relative;display:block;flex:none;width:44px;height:44px;border-radius:50%;background:#fdf9ec;border:1px solid #b8c9ad;box-shadow:inset 0 0 0 3px #e5edde;overflow:hidden}
+.logo-petal{position:absolute;left:16px;top:5px;width:11px;height:14px;background:linear-gradient(#e6b9b7,#efd2c5);border:1px solid #cda69e;border-radius:70% 70% 58% 58%;transform-origin:5.5px 13px}
+.logo-petal:nth-child(2){transform:rotate(72deg)}
+.logo-petal:nth-child(3){transform:rotate(144deg)}
+.logo-petal:nth-child(4){transform:rotate(216deg)}
+.logo-petal:nth-child(5){transform:rotate(288deg)}
+.logo-center{position:absolute;left:17px;top:14px;width:9px;height:9px;border-radius:50%;background:#c49a53;border:1px solid #f6e0ab}
+.logo-leaf{position:absolute;width:13px;height:7px;left:21px;top:30px;background:#78926a;border-radius:2px 9px 2px 9px;transform:rotate(-34deg)}
+.logo-leaf::before{content:"";position:absolute;left:-7px;top:-1px;width:11px;height:6px;border-radius:9px 2px 9px 2px;background:#9aaf86;transform:rotate(63deg)}
+.logo-leaf::after{content:"";position:absolute;left:-2px;top:-7px;width:2px;height:13px;background:#718565;transform:rotate(30deg)}
+#garden-tools-toggle{min-height:36px;padding:7px 12px;font-size:.8rem;background:#ffffff87;border-color:#d9e1d4;border-radius:20px;white-space:nowrap}
+#garden-tools-toggle[aria-expanded=false] span{display:inline-block;transform:rotate(-90deg)}
+.intro{overflow:hidden;background:#fffefa;border:1px solid #e4e5da;border-radius:20px;box-shadow:0 8px 24px #3c4b300d;padding:4px 8px 12px;margin:0 0 12px}
+#flower-stats{display:grid;gap:0;margin:8px 9px 10px;text-align:center}
+#flower-stats>div{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#flower-stats>div+div{border-left:1px solid #e4e7da}
+#flower-stats strong{font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.75rem,4vw,2.55rem);color:#506c4a;letter-spacing:-.035em}
+#flower-stats span{font-size:.83rem;font-weight:600;color:#717e70}
+.grade-totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:0 8px}
+.grade-totals button{border:1px solid transparent;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;padding:8px 4px;min-height:38px;border-radius:11px;font-size:.85rem;font-weight:600;line-height:1.25}
+.grade-totals button strong{font-variant-numeric:tabular-nums}
+.grade-totals button[aria-pressed=true]{border-color:currentColor;box-shadow:0 0 0 2px #fff inset}
+.grade-totals button[data-summary-grade="仙品"]{background:#f3e1e6;color:#89536a}
+.grade-totals button[data-summary-grade="華品"]{background:#f4e9cc;color:#7f652c}
+.grade-totals button[data-summary-grade="珍品"]{background:#ebe4f4;color:#73588f}
+.grade-totals button[data-summary-grade="普通"]{background:#e3eef3;color:#4c7589}
+.grade-totals button[data-summary-grade="凡品"]{background:#e2ecdc;color:#526c4e}
+.flower-toolbar{margin:0 0 12px;padding:0}
+.flower-toolbar nav[aria-label="花冊功能"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.flower-toolbar .backup-import{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:7px}
+.flower-toolbar .backup-import:not(:has(button:not([hidden]))){display:none}
+.flower-toolbar button{font-size:.88rem;min-height:40px;background:#fdfdf8;border-color:#dfe4d8;color:#536b51}
+.flower-toolbar button[data-admin]{background:#e7eddf;border-color:#d5dfcc}
+#shared-status,#connection{color:#718070;font-size:.78rem;margin:6px 5px}
+#shared-status:empty,#connection:empty{display:none}
+.catalog-topline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 12px}
+.catalog-topline h2{color:#384d3c;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:1.48rem;letter-spacing:.045em}
+#query-caption{font-size:.78rem;color:#798678;text-align:right}
+#catalog,#editor{scroll-margin-top:12px;margin-top:19px}
+#editor{background:#fffefa;border:1px solid var(--line);padding:18px;border-radius:20px}
+.query-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border-radius:15px;background:#e8ede2;margin:0 0 13px}
+.query-tabs button{min-height:40px;border:1px solid transparent;background:transparent;font-size:.9rem;color:#63765f;border-radius:11px}
+.query-tabs button[aria-pressed=true]{background:#fffefa;color:#3f5c3d;box-shadow:0 3px 10px #4b60421a}
+#catalog .tools{padding:15px;border:1px solid var(--line);border-radius:18px;background:#fffefa;box-shadow:0 7px 24px #424c3209;gap:13px;display:grid}
+#catalog[data-query-mode=friend] .friend-filter{order:-1}
+#catalog[data-query-mode=friend] .flower-search{order:0}
+#friend-filter-status:empty{display:none}
+#friend-filter-status{font-size:.78rem;color:#a06742;grid-column:1/-1}
+.flower-search-box input{background:#f7f8f2;border-color:#d6dfce}
+#catalog .grade-options{gap:5px}
+#catalog .grade-options button{flex:1 1 0;white-space:nowrap;min-height:38px;padding:6px 0;font-size:1rem}
+.catalog-view-options{display:flex;justify-content:flex-end;margin:15px 0 8px}
+.catalog-view-options label{display:flex;align-items:center;gap:8px;font-size:.8rem}
+.catalog-view-options select{margin:0;width:auto;min-height:36px;padding:5px 10px;font-size:.84rem}
+.catalog-heading{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:1.3rem;color:#3e5440;letter-spacing:.04em}
+.results p{color:#7b887a;font-size:.85rem;margin:4px 0 12px}
+#catalog #catalog-cards{gap:12px}
+#catalog .collection-card{border-radius:16px}
+#catalog .collection-image{background:var(--grade-bg,#edf3ea)}
+#catalog .collection-card h3{font-size:clamp(.82rem,1.7vw,1rem)}
+.garden-bottom{position:fixed;bottom:0;left:0;right:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:9px max(14px,calc((100vw - 820px)/2)) calc(9px + env(safe-area-inset-bottom,0px));background:#fffefaeb;backdrop-filter:blur(16px);border-top:1px solid #dbe1d4;box-shadow:0 -5px 25px #3b503312}
+.garden-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid transparent;border-radius:15px;padding:7px 3px;color:#617660;background:transparent;min-height:62px;font-size:.8rem}
+.garden-bottom button[aria-pressed=true]{background:#e4ecd9;color:#4c6a43;border-color:#d8e4d0}
+.nav-icon{display:block;position:relative;width:22px;height:22px;color:currentColor}
+.search-symbol::before{content:"";position:absolute;left:1px;top:1px;width:15px;height:15px;border:2px solid currentColor;border-radius:50%}
+.search-symbol::after{content:"";position:absolute;width:9px;height:2px;background:currentColor;transform:rotate(45deg);left:13px;top:16px;border-radius:3px}
+.people-symbol::before{content:"";position:absolute;width:9px;height:9px;left:6px;top:0;border:2px solid currentColor;border-radius:50%;box-shadow:7px 3px 0 -2px currentColor}
+.people-symbol::after{content:"";position:absolute;left:0;top:12px;width:21px;height:10px;border:2px solid currentColor;border-radius:12px 12px 3px 3px}
+.stock-symbol::before{content:"";position:absolute;inset:4px 1px 0;border:2px solid currentColor;border-radius:4px}
+.stock-symbol::after{content:"";position:absolute;left:0;right:0;top:1px;height:6px;border:2px solid currentColor;border-radius:3px;background:inherit}
+@media(max-width:620px){
+ .top{padding:13px 0 10px}.intro{border-radius:21px;padding:6px 6px 12px}
+ #flower-stats{margin:12px 7px 10px}
+ .grade-totals{gap:4px;margin-inline:4px}
+ .grade-totals button{font-size:.76rem;padding:7px 2px;gap:3px}
+ #catalog .tools{padding:12px}
+ .catalog-topline h2{font-size:1.35rem}
+ #catalog #catalog-cards{gap:7px}
+ #catalog .collection-card{padding:6px;border-radius:12px}
+ .collection-image{border-radius:8px}
+ .collection-card h3{margin-top:7px}
+ .collection-owners{font-size:.7rem;max-height:75px}
+ .collection-owners li{padding:2px 5px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+#catalog[data-query-mode=friend] .friend-filter label:has(#friend-filter-search){order:-1}
+#catalog[data-query-mode=friend] .friend-filter #friend-filter-status{order:2}
+#catalog .tools :is(input,select){max-width:100%}
+
+/* Restore grade-dependent surfaces from the original flower collection. */
+[data-grade="凡品"],[data-summary-grade="凡品"]{--grade-bg:#e5f3df;--grade-border:#a1c697;--grade-ink:#2b612e;--grade-surface:#f0f8eb}
+[data-grade="普通"],[data-grade="普品"],[data-summary-grade="普通"]{--grade-bg:#e1effc;--grade-border:#9cbfe0;--grade-ink:#21567e;--grade-surface:#eef6fd}
+[data-grade="珍品"],[data-summary-grade="珍品"]{--grade-bg:#efe7f9;--grade-border:#bca6da;--grade-ink:#62408a;--grade-surface:#f6f1fb}
+[data-grade="華品"],[data-summary-grade="華品"]{--grade-bg:#fff0d9;--grade-border:#e8bc83;--grade-ink:#83480e;--grade-surface:#fff7eb}
+[data-grade="仙品"],[data-summary-grade="仙品"]{--grade-bg:#fbe5e9;--grade-border:#e2a2af;--grade-ink:#8d344d;--grade-surface:#fdf0f3}
+#catalog .collection-card,.collection-card{background:var(--grade-surface,#fffdf9);border-color:var(--grade-border,#e5ded4)}
+#catalog .collection-image,.collection-card .collection-image{background:var(--grade-bg,#edf3ea)}
+.collection-card .gallery-grade,.collection-card[data-grade] .gallery-grade{background:var(--grade-bg,#e8eee7);color:var(--grade-ink,#536454)}
+.collection-owners li{background:var(--grade-bg,#eaf3e8);color:var(--grade-ink,#536454)}
+.grade-options button{font-size:1rem;min-width:36px;min-height:38px;padding:6px 10px;color:var(--grade-ink,#47634e);background:var(--grade-surface,#f6f7f2);border:1px solid var(--grade-border,#c5cfc0);border-radius:11px}
+.grade-options button[aria-pressed=true]{color:var(--grade-ink,#35543c);background:var(--grade-bg,#e3eddb);border-color:var(--grade-ink,#47634e);box-shadow:inset 0 0 0 1px var(--grade-ink,#47634e);font-weight:750}
+.grade-totals button{background:var(--grade-bg,#eef1e8);color:var(--grade-ink,#536454)}
+@media(max-width:620px){#catalog .grade-options{gap:4px}#catalog .grade-options button{min-width:0;min-height:38px;padding:5px 0}.grade-totals button{font-size:.86rem}.brand-lockup{gap:8px}.brand-lockup h1{font-size:1.08rem}.mark{width:44px;height:44px}#garden-tools-toggle{padding-inline:9px;font-size:.75rem}}
+
+.stock-contribution{margin:12px 0;padding:12px;border:1px solid #dce4d5;border-radius:13px;background:#f3f6ec}
+.stock-contribution .actions{gap:7px}
+.stock-contribution button{font-size:.84rem;min-height:38px}
+.stock-contribution p{font-size:.78rem;color:#61745d;margin:7px 0 0}
+
+.stock-contribution #stock-submit-corrections{background:#637d58;border-color:#637d58;color:#fff}
+.stock-contribution details{margin-top:10px;font-size:.84rem}
+.stock-contribution ul{list-style:none;display:grid;gap:5px;padding:0;margin:8px 0 0}
+.stock-contribution li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stock-contribution li span{overflow-wrap:anywhere}
+.stock-contribution li button{min-height:32px;padding:4px 9px}
+
+/* Botanical atelier — warm parchment, sage ink and quiet champagne outlines.
+   No external artwork or full-width cover is needed. */
+:root{
+  --ink:#384b39;--muted:#7c8070;--line:#e1daca;--paper:#fffdf7;--sage:#5d7356;
+  --shadow:0 7px 22px #6b594b0b;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+}
+body{background:radial-gradient(ellipse at 95% 0%,#dbe7d5 0%,transparent 37%),radial-gradient(ellipse at 0% 30%,#f3e6ca 0%,transparent 44%),#f7f3e9;color:var(--ink);padding-bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+.wrap{width:min(calc(100% - 32px),1000px)}
+.top{padding:calc(13px + env(safe-area-inset-top,0px)) 0 14px}
+.top .brand{gap:10px}
+.brand-lockup h1{font-family:var(--serif);font-size:clamp(1.18rem,4vw,1.4rem);font-weight:700;letter-spacing:.09em;color:#364c39}
+.mark{width:45px;height:45px;background:#fdf9ea;border:1px solid #aabc9f;box-shadow:0 3px 10px #6c876018,inset 0 0 0 4px #e7eedc}
+#garden-tools-toggle{font-size:.79rem;border-color:#cfcdb9;color:#536750;background:#fffdf4aa;border-radius:24px;padding:8px 11px;min-height:38px}
+.intro{border-radius:22px;border:1px solid #e1d5ba;background:linear-gradient(120deg,#fffdfa,#f9f5e8 68%,#eff2e3);box-shadow:0 8px 26px #8c785414;padding:12px 11px;margin:0 0 18px}
+#flower-stats{margin:0 2px 12px;gap:0}
+#flower-stats>div{padding:4px 0 8px}
+#flower-stats>div+div{border-left:1px solid #e5dbc5}
+#flower-stats strong{font-size:clamp(2.35rem,6vw,3.1rem);font-weight:400;color:#435d40;line-height:1}
+#flower-stats span{font-size:.77rem;color:#697663;letter-spacing:.08em;margin-top:5px}
+.grade-totals{gap:5px;margin:0}
+.grade-totals button[data-summary-grade]{border-radius:12px;background:var(--grade-bg,#f3f1e9);color:var(--grade-ink,#526653);border:1px solid var(--grade-border,#e0dbcf);min-height:36px;padding:6px 3px;font-size:.78rem}
+.grade-totals button strong{font-family:Georgia,serif;font-size:1.05rem;font-weight:600}
+.grade-totals button[aria-pressed=true]{box-shadow:0 0 0 2px #fff inset;border-color:currentColor}
+#catalog,#editor{margin-top:17px}
+.catalog-topline{margin:0 0 10px;align-items:baseline}
+.catalog-topline h2{color:#354b38;font-size:1.8rem;font-family:var(--serif);font-weight:700;letter-spacing:.08em}
+#query-caption{font-size:.79rem;letter-spacing:.035em;color:#7a806f}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#catalog .tools{padding:0;background:transparent;border:0;box-shadow:none;gap:15px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr)}
+#catalog .flower-search,#catalog .friend-filter{min-width:0;grid-column:1/-1}
+#catalog .friend-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-items:start}
+#catalog .flower-search-box{position:relative}
+#catalog .flower-search-box::before{content:"";position:absolute;left:17px;top:17px;width:14px;height:14px;border:2px solid #6c825f;border-radius:50%;pointer-events:none}
+#catalog .flower-search-box::after{content:"";position:absolute;left:29px;top:29px;width:8px;height:2px;background:#6c825f;border-radius:2px;transform:rotate(45deg);pointer-events:none}
+#catalog .flower-search-box input{margin:0;min-height:52px;padding:12px 47px 12px 45px;border:1px solid #cbbfa6;background:#fffdf8;color:#3e5140;border-radius:28px;box-shadow:0 4px 14px #6957430c;font-size:1rem}
+#catalog .flower-search-box input::placeholder{color:#8a897a}
+#catalog .flower-search-box button{right:3px;color:#697c67}
+#catalog .grade-filter{display:grid;gap:5px;grid-column:1/-1}
+#catalog .grade-filter>span{font-size:.76rem;color:#7c806f}
+#catalog .grade-options{display:flex;gap:6px;margin:0}
+#catalog .grade-options button{min-width:0;flex:1 1 0;border-radius:22px;min-height:38px;font-size:.94rem;padding:6px 0;box-shadow:none}
+#catalog .grade-options button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--grade-ink,#47634e);background:var(--grade-bg,#e2eadb)}
+#friend-filter-status:not(:empty){display:block;color:#946f4d;font-size:.82rem}
+.friend-results{grid-column:1/-1;display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.friend-result{display:flex;align-items:flex-start;flex-direction:column;justify-content:center;gap:5px;position:relative;min-width:0;min-height:68px;background:#fffdf7;border:1px solid #ded5bf;border-radius:15px;text-align:left;padding:11px 26px 11px 13px;box-shadow:0 6px 18px #6b594b0b}
+.friend-result::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-top:1.5px solid #8f9c82;border-right:1.5px solid #8f9c82;transform:translateY(-50%) rotate(45deg)}
+.friend-result-name{font-size:.95rem;font-weight:650;color:#405940;overflow-wrap:anywhere}
+.friend-result-count{font-size:.74rem;color:#858c7b;font-weight:500}
+@media(min-width:700px){.friend-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.catalog-view-options{margin:12px 0 5px}
+.catalog-view-options label{font-size:.75rem;color:#7a806f}
+.catalog-view-options select{background:#fbf8ef;border-color:#ded5bf;border-radius:20px;font-size:.81rem}
+.catalog-heading{font-family:var(--serif);font-size:1.23rem;color:#405840;font-weight:700;letter-spacing:.055em}
+.results p{margin:3px 0 11px;font-size:.78rem;letter-spacing:.03em}
+#catalog #catalog-cards{gap:10px}
+#catalog .collection-card{border-radius:13px;box-shadow:0 4px 14px #6957430a;border-width:1px;border-style:solid;border-color:var(--grade-border,#e5ded4);background:var(--grade-surface,#fffdf9)}
+#catalog .collection-image{background:var(--grade-bg,#edf3ea);padding:3px;border-radius:9px}
+#catalog .collection-card h3{color:#405340;letter-spacing:.015em;font-weight:700}
+#catalog .collection-owners li{font-size:.7rem;border:1px solid color-mix(in srgb,var(--grade-border,#dce4d5) 70%,transparent);background:var(--grade-bg,#edf3ea)}
+.garden-bottom{left:50%;right:auto;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 24px),720px);padding:6px;gap:4px;border:1px solid #d6ceb8;border-radius:24px;background:#fffdf6f2;box-shadow:0 8px 28px #5f674729;backdrop-filter:blur(18px)}
+.garden-bottom button{min-height:57px;gap:4px;border-radius:18px;color:#60745a;font-size:.81rem;font-weight:650}
+.garden-bottom button[aria-pressed=true]{background:#5e7655;color:#fffdf1;border:1px solid #526c4b;box-shadow:0 4px 12px #53684a26}
+@media(max-width:620px){
+ .wrap{width:calc(100% - 28px)}
+ .top{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+ .mark{width:44px;height:44px}.brand-lockup{gap:7px}.brand-lockup h1{font-size:1.19rem}
+ #garden-tools-toggle{font-size:.74rem;padding-inline:8px}
+ .intro{padding:10px 8px 9px;box-shadow:0 5px 17px #8c785410}
+ #flower-stats{margin:0 2px 9px}
+ .grade-totals button[data-summary-grade]{gap:2px;font-size:.75rem}
+ .grade-totals button strong{font-size:.94rem}
+ .catalog-topline h2{font-size:1.55rem}
+ #catalog #catalog-cards{gap:7px}
+ #catalog .collection-card{padding:5px}
+ #catalog .collection-owners li{font-size:.66rem;padding:2px 4px}
+ #catalog .grade-options{gap:4px}
+}
+@media(max-width:350px){.brand-lockup h1{font-size:1rem;letter-spacing:.04em}.mark{width:40px;height:40px}.friend-result{padding:10px 23px 10px 10px}}
+
+/* Inline confirmation and modal editing; the original scan rows remain internal. */
+#stock-rows[hidden]{display:none!important}
+#stock-results .stock-inline-review li{
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;
+  align-items:center;padding:9px 0;border-bottom:1px solid #e0e5d9
+}
+#stock-results .stock-inline-review li:last-child{border-bottom:0}
+#stock-results .stock-inline-review img{width:42px;height:42px}
+.stock-review-placeholder{width:42px;min-height:42px;border:1px dashed #d7ddcf;border-radius:8px}
+.stock-review-field{min-width:0}
+.stock-review-field label{font-size:.73rem}
+.stock-review-field input{font-size:16px!important;margin-top:3px;padding:8px 7px;min-height:40px}
+.stock-review-actions{display:flex;flex-direction:column;gap:5px;align-items:stretch}
+.stock-review-actions button{white-space:nowrap;min-height:36px;padding:5px 9px;font-size:.78rem;border-radius:9px}
+.stock-review-save{background:#5d7356;color:white;border-color:#5d7356}
+.stock-review-remove{background:#fffdf8;color:#a05248;border-color:#ead5cd}
+@media(min-width:520px){.stock-review-actions{flex-direction:row}.stock-review-field input{padding:8px 12px}}
+#stock-edit-dialog{
+  position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 32px));max-height:85dvh;
+  padding:20px;overflow:auto;border:1px solid #cbd9c4;border-radius:19px;
+  background:#fffdf7;color:var(--ink);box-shadow:0 16px 70px #27392246;
+}
+#stock-edit-dialog:not([open]){display:none!important}
+#stock-edit-dialog::backdrop{background:#263b2d75;backdrop-filter:blur(3px)}
+#stock-edit-dialog h3{font-family:var(--serif);font-size:1.25rem;margin-bottom:12px}
+#stock-edit-dialog img{width:78px;max-height:78px;object-fit:contain;display:block;margin:0 auto 12px}
+#stock-edit-dialog img[hidden]{display:none}
+#stock-edit-dialog .actions button[type="submit"]{background:#5d7356;color:white;border-color:#5d7356}
+#stock-publish-status:not([hidden]){padding:9px 11px;border-radius:9px;background:#ffffffb8;border:1px solid #d7e0d1;line-height:1.5;font-size:.85rem}
+#stock-other-confirmed{margin-top:14px}
+#stock-other-confirmed summary{cursor:pointer;font-weight:650;font-size:.88rem;color:#536750}
+
+/* Fast friend updates and public flower reports. */
+.garden-bottom{grid-template-columns:repeat(4,minmax(0,1fr))}
+.report-symbol{position:relative;width:20px;height:22px;border:1.8px solid currentColor;border-radius:4px}
+.report-symbol::before,.report-symbol::after{content:"";position:absolute;left:4px;right:4px;height:2px;background:currentColor;border-radius:2px}
+.report-symbol::before{top:6px}.report-symbol::after{top:11px}
+body[data-active-view="editor"] .intro,body[data-active-view="report"] .intro{display:none}
+.friend-update-title{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-size:1.45rem;color:#384d3c;margin:14px 0 10px}
+.friend-update-card{box-sizing:border-box;max-width:760px;margin:12px auto;padding:16px;background:#fffefa;border:1px solid #dce3d7;border-radius:18px;box-shadow:0 5px 20px #424c3209}
+.friend-update-card h3{margin:0 0 10px;color:#435d3e;font-size:1.05rem}
+.friend-update-card label{display:block;margin-bottom:10px}
+.friend-update-card :is(select,input:not([type=checkbox]),textarea){box-sizing:border-box;width:100%;min-width:0}
+.friend-update-card textarea{resize:vertical}
+.friend-update-help{font-size:.84rem;color:#667760;margin:8px 0 12px;line-height:1.6}
+.friend-update-card summary{font-weight:700;color:#435d3e;cursor:pointer}
+.friend-update-card[open] summary{margin-bottom:14px}
+.report-auth{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.report-auth label{margin:0}
+.batch-review-row{padding:12px 0;border-bottom:1px solid #dce3d7}
+.batch-review-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px}
+.batch-source{display:block;color:#718070;overflow-wrap:anywhere;margin:0 0 8px;white-space:pre-wrap}
+.batch-row-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#review .actions,#review #add-row{margin-top:12px}
+.report-chips,.report-search-results{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.report-search-results button,.report-chips button{min-height:38px;padding:6px 12px;font-size:.9rem;max-width:100%;overflow-wrap:anywhere}
+.report-chips button{background:#e5eddc;color:#3c6038;border-color:#c8d7c0}
+.report-queue-row{display:flex!important;align-items:flex-start;gap:10px;padding:9px 0;margin:0!important;border-bottom:1px solid #e4e8df}
+.report-queue-row input{flex:none;width:20px;height:20px}
+.report-queue-row span{min-width:0;overflow-wrap:anywhere}
+.report-queue-row small{display:block;color:#718070;margin-top:3px}
+#report-queue-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#report-page #report-submit{width:100%}
+@media(max-width:480px){.friend-update-card{padding:12px}.garden-bottom button{font-size:.75rem}.batch-review-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Fast multi-account chooser: no LINE sender identity required. */
+.account-picker{padding:12px 0}
+.account-picker label{margin:0 0 6px}
+.account-results{display:flex;flex-wrap:wrap;gap:7px;max-height:184px;overflow:auto;margin:8px 0}
+.account-results button,.account-recent button,.account-chips button{font-size:.88rem;padding:7px 12px;min-height:38px;max-width:100%;overflow-wrap:anywhere}
+.account-results button[aria-pressed=true],.account-chips button{background:#e5eddc;color:#365732;border-color:#b9c9ae}
+.account-recent{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 12px}
+.account-recent:empty{display:none}
+.account-recent-title{flex-basis:100%;color:#718070}
+.account-recent button{background:#f3f5ee;border-color:#dce3d7}
+.account-picked-title{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+.account-picked-title button{min-height:32px;padding:4px 8px;font-size:.8rem}
+.account-chips{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0;min-height:36px;align-items:center}
+.account-chips small{margin:0}
+.batch-entry-actions{display:flex;flex-wrap:wrap;gap:8px}
+.batch-entry-actions button{flex:1;min-width:135px}
+#friend-management-panel{max-width:760px;margin:12px auto;padding:14px;background:#fffefa}
+#friend-management-panel summary{font-weight:700;color:#435d3e}
+#friend-management-panel .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#friend-management-panel :is(input,select){box-sizing:border-box;width:100%;min-width:0}
+@media(max-width:480px){.account-results{max-height:150px}.account-picker{padding:8px 0}.batch-entry-actions button{min-width:120px}#friend-management-panel .tools{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact confirmation queue — readable account groups, exceptions first. */
+#review .review-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+#review .review-heading h3{margin:0;font-size:1.16rem}
+.review-text-button{background:transparent!important;border-color:transparent!important;color:#526e4b!important;padding:5px 7px!important;min-height:36px;font-size:.83rem;box-shadow:none!important}
+.review-text-button:hover{text-decoration:underline}
+.review-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 18px}
+.review-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:70px;border:1px solid #e2e6dc;border-radius:12px;background:#f7f8f3;color:#61715c;text-align:center;padding:7px 4px}
+.review-stat strong{font-size:1.5rem;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.025em;font-weight:700}
+.review-stat span{font-size:.78rem;line-height:1.35}
+.review-stat.stat-add{background:#eaf0e4;border-color:#d5e1cc;color:#436440}
+.review-stat.stat-pending{background:#fbf4e6;border-color:#f1e2c4;color:#8b6a36}
+.review-stat.stat-skip{background:#f7f6f2;color:#7b8075}
+.review-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
+.review-section-heading h4{margin:0;font-size:.97rem;font-weight:700;color:#455e41}
+.review-small-note{color:#768173;font-size:.8rem;line-height:1.55;margin:6px 0 12px}
+.review-small-note:empty,#review-message:empty{display:none}
+.review-pending-section{margin:8px 0 16px;padding:10px 12px;background:#fff9ef;border:1px solid #eadbbc;border-radius:13px}
+.review-pending-section .review-section-heading{margin:0 0 3px}
+.review-pending-section .review-section-heading h4{color:#8a6935}
+.review-pending-item{padding:10px 0;border-top:1px solid #f0e4d0;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.review-pending-item:first-child{border-top:0}
+.review-pending-content{flex:1;min-width:130px;overflow-wrap:anywhere}
+.review-pending-content strong{display:block;font-size:.95rem;font-weight:650;color:#625437}
+.review-pending-accounts,.review-pending-source{display:block;line-height:1.4;margin-top:3px;font-size:.78rem;color:#8d805e}
+.review-pending-actions{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.review-pending-actions button{min-height:36px}
+.review-confirm-button{background:#e9ddbd!important;color:#6c5932!important;border-color:#d9c79b!important;padding:5px 9px!important;font-size:.82rem}
+.review-remove-button{color:#966d5d!important}
+.review-account-group{border:1px solid #dce4d5;border-radius:12px;background:#fffefa;margin:0 0 8px;overflow:hidden}
+.review-account-group summary{display:flex;align-items:center;gap:8px;padding:10px 13px;min-height:44px;cursor:pointer;list-style:none}
+.review-account-group summary::-webkit-details-marker,.review-skipped summary::-webkit-details-marker{display:none}
+.review-account-group summary::after,.review-skipped summary::after{content:"";width:8px;height:8px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg);margin:0 2px 3px 3px;flex:none}
+.review-account-group[open] summary::after,.review-skipped[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+.review-account-group[open] summary{border-bottom:1px solid #e5eade;background:#f5f8f0}
+.review-account-name{color:#415d3d;font-weight:700;min-width:0;overflow-wrap:anywhere;flex:1}
+.review-account-total{font-size:.79rem;white-space:nowrap;color:#6b805f;font-weight:550}
+.review-flower-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 10px}
+.review-flower-chip{display:flex;align-items:stretch;min-width:0;max-width:100%;background:#f0f4ec;border:1px solid #edf0e8;border-radius:9px;overflow:hidden}
+.review-flower-chip button{min-height:34px;border:0!important;box-shadow:none!important;background:transparent!important;padding:6px 8px!important;color:#41583e!important}
+.review-flower-chip .review-flower-name{font-size:.9rem;line-height:1.45;text-align:left;font-weight:550;min-width:0;overflow-wrap:anywhere}
+.review-flower-chip .review-flower-remove{padding:4px 8px!important;min-width:34px;font-size:1.25rem;color:#7d8d76!important;flex:none}
+.review-flower-chip.review-chip-new{border-color:#efe1bb;background:#fff7e4}
+.review-chip-tag{display:block;font-size:.69rem;line-height:1.15;color:#9b7c36;margin-top:1px}
+.review-skipped{border:1px solid #e4e6de;border-radius:12px;background:#fafaf7;margin:14px 0 12px;padding:0 10px}
+.review-skipped summary{display:flex;gap:5px;align-items:center;justify-content:flex-start;padding:10px 2px;min-height:42px;list-style:none;color:#737d6d;font-weight:550;font-size:.86rem}
+.review-skipped summary::after{margin-left:auto}
+.review-skipped-account{border-top:1px solid #e8eae1;padding:8px 0}
+.review-skipped-account strong{font-size:.86rem;color:#677462}
+.review-skipped-total{margin-left:8px;color:#858e80}
+.review-skipped-account .review-flower-chips{padding:6px 0 0}
+.review-chip-skipped{background:#f2f3ef;border-color:#e6e9e2}
+.review-chip-skipped .review-chip-tag{color:#8e9689}
+.review-secondary-actions{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:8px 0 6px}
+#review #add-row{margin-top:0;min-height:38px;font-size:.86rem}
+#review #save{display:block;width:100%;min-height:46px;margin-top:8px}
+#review #save:disabled{opacity:.58;cursor:not-allowed}
+.review-edit-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:90vh;overflow:auto;padding:20px;background:#fffefa;border:1px solid #dce4db;border-radius:17px;color:#243a30}
+.review-edit-dialog::backdrop{background:#0f1e18a0}
+.review-edit-dialog h3{margin:0 0 8px}
+.review-edit-dialog label{margin-bottom:12px}
+.review-edit-dialog label[hidden]{display:none!important}
+.review-edit-dialog .actions{display:flex;gap:8px;justify-content:flex-end}
+.review-edit-dialog #review-edit-source:empty,.review-edit-dialog #review-edit-message:empty{display:none}
+@media(max-width:480px){.review-stats{gap:5px}.review-stat span{font-size:.73rem}.review-stat{min-height:63px}.review-account-group summary{padding:9px 12px}.review-pending-section{padding:8px 10px}.review-pending-content{min-width:110px}.review-pending-actions{gap:0}.review-flower-chip .review-flower-name{font-size:.85rem}.review-text-button{padding:4px 5px!important}}
+
+/* Optional game nickname abbreviations, separated from normal comment input. */
+.account-alias-panel{margin-top:8px}
+.account-alias-panel summary{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.95rem}
+.account-alias-panel summary::-webkit-details-marker{display:none}
+.account-alias-panel summary::after{content:"";display:block;width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-bottom:3px}
+.account-alias-panel[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+#account-alias-count{font-size:.82rem;color:#718070;font-weight:500}
+.account-alias-row{display:flex;align-items:center;gap:4px;border-top:1px solid #e5e9df;padding:10px 0}
+.account-alias-row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.account-alias-row strong{display:block;color:#435d3e;font-size:.95rem}
+.account-alias-row small{display:block;color:#718070;margin-top:3px;font-size:.8rem}
+#batch-remember-alias:not([hidden]){display:block!important;text-align:left;padding:5px 0!important;line-height:1.4}
+
+
+/* Editorial typography — traditional Chinese, with native fallbacks. */
+:root {
+  --ui-font: "Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+  --serif: "Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC",serif;
+  font-family: var(--ui-font);
+}
+body {
+  font-family: var(--ui-font);
+  font-weight: 400;
+  letter-spacing: .012em;
+  line-height: 1.58;
+}
+button, input, select, textarea {
+  font-family: var(--ui-font);
+}
+.brand-lockup h1,
+.catalog-topline h2,
+.catalog-heading,
+.friend-update-title,
+#stock-dialog .stock-page-title,
+#admin-panel-title,
+#stock-edit-dialog h3 {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: .065em;
+  line-height: 1.4;
+}
+.brand-lockup small {
+  font-family: var(--ui-font);
+  letter-spacing: .05em;
+  font-weight: 500;
+}
+.friend-update-card h3, .review-heading h3, .review-section-heading h4,
+#review-edit-title, #catalog .collection-card h3, .friend-result-name,
+.review-account-name, .review-flower-chip .review-flower-name,
+#friend-management-panel summary {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+#flower-stats strong, .grade-totals button strong {
+  font-family: var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+}
+.review-stat strong, .review-account-total, .friend-result-count {
+  font-family: var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+.garden-bottom button, .review-text-button {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+
+
+/* Public aggregate only; authenticated review stays within the management view. */
+#report-alert-region:has(#report-alert[hidden]) { display:none; }
+#report-alert[hidden], .report-auth label[hidden] { display:none!important; }
+#report-alert {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:44px; margin:0 0 10px; padding:9px 13px;
+  background:#fff6df; color:#77572d; border:1px solid #e7d3aa;
+  border-radius:13px; text-align:left; font-size:.86rem; font-weight:600;
+}
+.report-alert-message {display:flex; align-items:center; gap:8px; min-width:0;}
+.report-alert-dot {flex:none; width:8px; height:8px; border-radius:50%; background:#b77d3b;}
+.report-alert-action {white-space:nowrap; flex:none; font-size:.78rem;}
+#report-alert[data-state="error"] {background:#fffefa; color:#63745e; border-color:#dddcd0;}
+#report-alert[data-state="error"] .report-alert-dot {background:#8c9985;}
+#report-queue {scroll-margin-top:16px;}
+.report-auth .report-shortcut-toggle {
+  grid-column:1/-1; justify-self:start; min-height:36px;
+  border:0; padding:5px 2px; background:transparent; color:#536e4d;
+  font-size:.85rem; text-decoration:underline; text-underline-offset:3px;
+}
+#report-key-text {min-height:42px; resize:vertical; width:100%; box-sizing:border-box;}
+
+
+/* In-page candidate picker, horizontal native scrolling on touch screens. */
+.review-edit-dialog {
+  max-height:min(90dvh,calc(var(--review-visible-height,100dvh) - 18px));
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain;
+}
+.review-swipe-field {min-width:0; margin-bottom:12px;}
+.review-edit-dialog .review-swipe-field label {margin-bottom:0;}
+.review-swipe-field[hidden], .review-swipe-choices[hidden],
+.review-swipe-track[hidden], .review-swipe-hint[hidden] {display:none!important;}
+.review-swipe-choices {min-width:0; margin-top:7px;}
+.review-swipe-top {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  color:#687c61; font-size:.76rem; line-height:1.4; margin:0 0 4px;
+}
+.review-swipe-hint {flex:none; white-space:nowrap;}
+.review-swipe-track {
+  display:flex; flex-wrap:nowrap; align-items:center; gap:7px;
+  max-width:100%; min-width:0; overflow-x:auto; overflow-y:hidden;
+  overscroll-behavior-x:contain; touch-action:pan-x;
+  -webkit-overflow-scrolling:touch; scrollbar-width:thin;
+  padding:3px 3px 7px; scroll-padding-inline:3px;
+}
+.review-swipe-track .review-swipe-option {
+  display:inline-flex; align-items:center; flex:0 0 auto; max-width:none;
+  white-space:nowrap; min-height:40px; padding:7px 12px;
+  background:#f0f4eb; border:1px solid #d3dfcc; border-radius:18px;
+  color:#486343; font-size:.87rem; font-weight:600;
+}
+.review-swipe-track .review-swipe-option[aria-pressed="true"] {
+  color:#355238; border-color:#7b9870; background:#e3eddc;
+}
+@media (max-width:480px) {
+  .review-edit-dialog {padding:15px 17px;}
+}
+
+
+/* Recent catalog releases and administrator-curated event/recall choices. */
+.report-quick { margin:2px 0 16px; padding:12px; border-radius:14px;
+  background:#f5f7ef; border:1px solid #dce5d4; }
+.report-quick[hidden],.report-quick-group[hidden] {display:none!important;}
+.friend-update-card .report-quick h3 {margin:0;color:#405b3e;font-size:1rem;}
+.report-quick .friend-update-help {margin:4px 0 9px;font-size:.8rem;}
+.report-quick-group+.report-quick-group:not([hidden]) {margin-top:10px;padding-top:9px;border-top:1px solid #dce5d4;}
+.report-quick-group h4 {margin:0 0 6px;color:#576d50;font-size:.84rem;font-weight:650;}
+.report-quick-group h4 span {font-weight:400;color:#778470;font-size:.72rem;margin-left:5px;}
+.report-quick-list {display:flex; flex-wrap:wrap; gap:6px;}
+.report-quick-list button {min-height:38px;padding:6px 10px;border:1px solid #d1dec8;
+  border-radius:12px;background:#fffefa;color:#455f40;font-size:.85rem;font-weight:550;
+  max-width:100%;overflow-wrap:anywhere;line-height:1.35;}
+.report-quick-list button[aria-pressed=true] {background:#dcebd4;border-color:#91ab81;color:#355632;font-weight:650;}
+.report-quick-list button:disabled {opacity:.65;}
+#report-featured-panel summary {font-weight:650;color:#435d3e;}
+
+
+/* Administrator's multi-selection recall picker. */
+#report-featured-panel #report-recall-saved-count {font-size:.85rem;font-weight:500;color:#6f8067;}
+.report-recall-results {display:flex;flex-wrap:wrap;gap:7px;max-height:184px;overflow-y:auto;margin:5px 0 10px;}
+.report-recall-results button {min-height:38px;padding:7px 12px;font-size:.86rem;max-width:100%;overflow-wrap:anywhere;}
+.report-recall-results button[aria-pressed=true],.report-recall-selected button {background:#e3eddb;color:#355932;border-color:#b8c9af;}
+.report-recall-selected {min-height:35px;margin:7px 0 14px;}
+#report-featured-save {width:100%;min-height:44px;}
+
+
+/* Keep the friend search and its flower filter visually consistent. */
+#catalog .friend-flower-check-controls{min-width:0;grid-column:1/-1}
+
+/* Dock the toolbar once at its threshold. Its spacer stays in document flow;
+   the fixed toolbar is independent of the catalog's scrolling boundary. */
+body[data-active-view="catalog"]{padding-bottom:0}
+#catalog{padding-bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+#catalog-tools-slot{
+  min-width:0;margin:-2px 0 10px;
+  --catalog-top-inset:env(safe-area-inset-top,0px);
+}
+#catalog .tools{
+  position:relative;
+  background:#f7f3e9;gap:7px;padding:9px 0 10px;margin:0;
+  border-bottom:1px solid #e2dfd1;
+  transition:none;
+}
+#catalog .tools.is-docked{
+  position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;
+  width:min(calc(100% - 32px),1000px);box-sizing:border-box;
+  margin:0 auto;z-index:19;max-width:none;
+}
+@media(max-width:620px){
+  #catalog .tools.is-docked{width:calc(100% - 28px)}
+}
+#catalog .catalog-current-friend{
+  margin:0;padding:0 4px;grid-column:1/-1;
+  color:#405940;font-size:.94rem;line-height:1.4;
+  font-weight:700;overflow-wrap:anywhere;
+}
+/* Friend details reuse the top summary card, with collection-wide counts. */
+#flower-stats[hidden],#friend-collection-overview[hidden],.grade-totals button[hidden]{display:none!important}
+.friend-collection-overview{text-align:center;margin:4px 0 13px}
+.friend-collection-overview h2{
+  margin:0 0 7px;color:#354b38;font-family:var(--serif);
+  font-size:clamp(1.48rem,5.4vw,2.1rem);font-weight:700;line-height:1.4;
+  overflow-wrap:anywhere;letter-spacing:.025em;
+}
+.friend-collection-total{display:flex;align-items:baseline;justify-content:center;gap:6px;color:#697663;font-size:.88rem;font-weight:600}
+.friend-collection-total strong{font:400 clamp(1.85rem,5.5vw,2.65rem)/1.1 Georgia,serif;color:#435d40;font-variant-numeric:tabular-nums}
+.grade-totals:has([data-summary-grade="ungraded"]:not([hidden])){grid-template-columns:repeat(6,minmax(0,1fr))}
+.grade-totals button[data-summary-grade="ungraded"]{background:#eeeee8;color:#727666;border-color:#dcded5}
+#catalog[data-query-mode=friend][data-friend-selected=true] .catalog-topline{display:none}
+#catalog[data-query-mode=friend][data-friend-selected=true]{margin-top:0}
+
+#catalog[data-query-mode=friend][data-friend-selected=true] .friend-filter{display:none!important}
+#catalog[data-query-mode=friend][data-friend-selected=true]{padding-bottom:calc(154px + env(safe-area-inset-bottom,0px))}
+#catalog #friend-filter-status:not(:empty){margin:8px 0}
+#catalog #friend-results{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+#catalog .friend-result{
+  align-items:center;text-align:center;justify-content:center;
+  padding:10px 5px;min-height:66px;gap:4px;
+}
+#catalog .friend-result::after{content:none;display:none}
+#catalog .friend-result-name{max-width:100%;font-size:.92rem;overflow-wrap:anywhere;word-break:break-word}
+#catalog .friend-result-count{font-size:.72rem;line-height:1.3}
+#friend-back{
+  position:fixed;left:max(14px,calc((100vw - 1000px)/2));
+  bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:21;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:9px 15px;border-radius:24px;border:1px solid #b8c9ac;
+  background:#5e7655;color:#fffdf8;box-shadow:0 5px 16px #354b3935;
+  font-size:.87rem;white-space:nowrap;
+}
+#friend-back span{font-size:1.14rem;line-height:1}
+.report-search-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;margin:5px 0}
+.report-search-line #report-search{min-width:0;margin:0}
+.report-search-line #report-search-clear{min-height:44px;white-space:nowrap;padding:8px 13px;color:#526a4b;border-color:#d3ddcb}
+@media(max-width:380px){#catalog #friend-results{gap:6px}#catalog .friend-result{padding:9px 3px}#catalog .friend-result-name{font-size:.84rem}}
+
+/* Cat & Goose group identity */
+.mark.brand-image{display:block;object-fit:cover;border:1px solid #d1dfd4;background:#cce4d7;box-shadow:0 2px 8px #314c3b18;border-radius:50%;flex:none}
+.brand-lockup h1{letter-spacing:0;font-size:clamp(1rem,4vw,1.36rem)}
+.report-paste-panel{margin:14px 0;padding:11px 12px;border:1px solid var(--line);border-radius:12px}
+.report-paste-panel summary{cursor:pointer;font-weight:600}
+.report-paste-panel textarea{margin:10px 0;width:100%}
