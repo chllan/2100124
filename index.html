@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=cat-goose-1"><script defer src="./repo-config.js?v=cat-goose-1"></script><script defer src="./public-corrections-config.js?v=cat-goose-1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=cat-goose-activity-recall-3"></script>
+<link rel="stylesheet" href="./style.css?v=cat-goose-1"><script defer src="./repo-config.js?v=cat-goose-1"></script><script defer src="./public-corrections-config.js?v=cat-goose-1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=cat-goose-line-note-4"></script>
 <script defer src="./flower-cards.js?v=cat-goose-1"></script>
 <script defer src="./stock-check.js?v=cat-goose-1"></script>
 <script defer src="./garden-ui.js?v=cat-goose-1"></script>
@@ -142,7 +142,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=cat-goose-cross-sync-fix-2">
+<link rel="stylesheet" href="./garden-theme.css?v=cat-goose-line-note-4">
 </head>
 <body>
 <header class="top">
@@ -155,7 +155,7 @@ body[data-active-view="stock"] .intro{display:none}
 <section class="intro" aria-label="花庫總覽">
     <div class="stats" id="flower-stats" aria-busy="true"><div><strong id="flower-count">—</strong><span>圖鑑花種</span></div><div><strong id="friend-count">—</strong><span>位好友</span></div></div>
     <div id="friend-collection-overview" class="friend-collection-overview" hidden>
-      <h2 id="friend-collection-title"></h2>
+      <h2 id="friend-collection-title"></h2><p id="friend-collection-line-name" class="friend-line-note" hidden></p>
       <div class="friend-collection-total"><span>總花數</span><strong id="friend-collection-count">—</strong><span>種</span></div>
     </div>
     <div class="grade-totals" aria-label="各品級花種數量">
@@ -198,7 +198,7 @@ body[data-active-view="stock"] .intro{display:none}
         <label hidden>選擇好友<select id="filter"><option value="">所有好友</option></select></label>
         <label for="friend-filter-search" class="visually-hidden">搜尋好友</label>
         <div class="flower-search-box">
-          <input id="friend-filter-search" type="search" placeholder="輸入好友名稱…" autocomplete="off" aria-controls="friend-results">
+          <input id="friend-filter-search" type="search" placeholder="輸入好友或 LINE 名稱…" autocomplete="off" aria-controls="friend-results">
           <button type="button" data-clear-search="friend-filter-search" aria-label="清除搜尋好友文字">×</button>
         </div>
       </div>
@@ -234,7 +234,7 @@ body[data-active-view="stock"] .intro{display:none}
       <textarea id="manual" rows="3" placeholder="直接貼上，例如：華彩樂旋 玉紫雪割草"></textarea>
       <p class="friend-update-help">留言不需要固定格式。若留言本身寫了遊戲暱稱或常用簡稱，可以直接比對，不必再勾選。</p>
       <div class="account-picker" id="batch-account-picker">
-        <label>搜尋遊戲帳號<input id="batch-account-search" type="search" placeholder="輸入部分暱稱或數字…" autocomplete="off"></label>
+        <label>搜尋遊戲帳號<input id="batch-account-search" type="search" placeholder="輸入遊戲暱稱或 LINE 名稱…" autocomplete="off"></label>
         <div id="batch-account-results" class="account-results"></div>
         
         <div class="account-picked-title"><strong>已選帳號 <span id="batch-account-count">0</span></strong><button id="batch-account-clear" type="button" hidden>清空</button></div>
@@ -260,7 +260,7 @@ body[data-active-view="stock"] .intro{display:none}
       <p class="friend-update-help">設定好友自己常用的簡稱，可對應一個或多個遊戲帳號。只儲存在目前裝置。</p>
       <label>留言中的簡稱<input id="account-alias-name" maxlength="60" placeholder="例如：小貓、小鵝" autocomplete="off"></label>
       <div class="account-picker" id="alias-account-picker">
-        <label>搜尋對應的遊戲帳號<input id="alias-account-search" type="search" placeholder="輸入部分暱稱…" autocomplete="off"></label>
+        <label>搜尋對應的遊戲帳號<input id="alias-account-search" type="search" placeholder="輸入遊戲暱稱或 LINE 名稱…" autocomplete="off"></label>
         <div id="alias-account-results" class="account-results"></div>
         <div class="account-picked-title"><strong>已選帳號 <span id="alias-account-count">0</span></strong><button id="alias-account-clear" type="button" hidden>清空</button></div><div id="alias-account-selected" class="account-chips"></div>
       </div>
@@ -323,6 +323,9 @@ body[data-active-view="stock"] .intro{display:none}
             <button id="save-friend-name" type="button">儲存新名字</button>
             <button id="delete-friend" class="danger" type="button">刪除整位好友</button>
           </div>
+          <label>LINE 顯示名稱（選填）<input id="friend-line-name" maxlength="80" autocomplete="off" placeholder="例如：花花"></label>
+          <p class="friend-update-help">公開顯示於好友名單，可供所有使用者搜尋。請只填已同意公開的 LINE 顯示名稱，不要填 ID、電話或其他私密資料。</p>
+          <button id="save-friend-line-name" type="button" disabled>儲存 LINE 備註</button>
           <h3>已儲存的花</h3>
           <label>搜尋這位好友的花<input id="friend-flower-search" type="search" placeholder="輸入部分花名" aria-controls="friend-flowers"></label>
           <p id="friend-flower-empty" role="status" hidden>這位好友目前沒有花。</p>
@@ -331,6 +334,15 @@ body[data-active-view="stock"] .intro{display:none}
         <p id="friend-management-status" role="status"></p>
       </details>
 <button id="create-empty-friend" type="button">新增好友</button><p id="create-friend-status" role="status"></p>
+      <details class="report-paste-panel" id="friend-line-import-panel"><summary>批次設定 LINE 備註</summary>
+        <label for="friend-line-import">每行一個帳號與 LINE 名稱</label>
+        <textarea id="friend-line-import" rows="7" placeholder="遊戲暱稱 ➔ LINE名稱"></textarea>
+        <p class="friend-update-help">可貼上含伺服器前綴的帳號；僅匹配既有好友，不會新增帳號。所有人都能看見已儲存的備註。</p>
+        <button id="friend-line-import-check" type="button">比對好友名單</button>
+        <p id="friend-line-import-status" role="status"></p>
+        <div id="friend-line-import-preview" aria-live="polite"></div>
+        <button id="friend-line-import-save" type="button" class="primary" disabled>確認公開 LINE 備註</button>
+      </details>
       <details class="report-paste-panel"><summary>批次建立新好友</summary>
         <label for="bulk-friend-names">每行一個遊戲帳號名稱</label>
         <textarea id="bulk-friend-names" rows="4" placeholder="一行一個名稱"></textarea>
@@ -355,7 +367,7 @@ body[data-active-view="stock"] .intro{display:none}
   </section>
   <section id="history-page" class="page" hidden>
     <div class="history-title-row"><h2 class="friend-update-title">大家的更新紀錄</h2><button type="button" id="history-refresh">重新整理</button></div>
-    <div class="history-search-box"><label for="history-search">搜尋帳號或花名</label><input type="search" id="history-search" placeholder="輸入遊戲暱稱或花名…" autocomplete="off"></div>
+    <div class="history-search-box"><label for="history-search">搜尋帳號、LINE 名稱或花名</label><input type="search" id="history-search" placeholder="輸入遊戲暱稱、LINE 或花名…" autocomplete="off"></div>
     <p class="history-caption">依更新時間由新到舊排列（台灣時間）。只記錄成功新增的花朵。</p>
     <p id="history-status" role="status"></p>
     <div id="history-list"></div>

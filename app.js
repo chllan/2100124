@@ -22,6 +22,7 @@ const rows = $('review-rows');
 const renameInput = $('rename-friend');
 const managementStatus = $('friend-management-status');
 let managedFriend = '';
+let lineNameDirty=false;
 
 function flowerAlias(name, renames = sharedData.flowerRenames) {
   const seen = new Set();
@@ -37,9 +38,24 @@ function canonical(name) {
   name = flowerAlias(name);
   return nameLookup.get(key(name)) || exact(name);
 }
+function parseFriendLineNames(value) {
+  const names=new Map();
+  if(!Array.isArray(value))return names;
+  for(const pair of value){
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(x=>typeof x==='string'&&x.trim()&&x.length<=80))continue;
+    const [name,note]=pair.map(exact);
+    if(!/[\p{Cc}]/u.test(note))names.set(name,note);
+  }
+  return names;
+}
+function lineNameOf(name){return sharedData.friendLineNames.get(exact(name))||'';}
+function friendMatches(name,term){return !term||key(name).includes(term)||key(lineNameOf(name)).includes(term);}
+function friendLineLabel(name){const note=lineNameOf(name);return note?'LINE：'+note:'';}
+function appendLineNote(el,name){const note=friendLineLabel(name);if(note)el.append(make('small',note,'friend-line-note'));}
+function friendSelectLabel(name){const note=lineNameOf(name);return note?name+'（LINE：'+note+'）':name;}
 function selectOptions(select, options) {
   const current = select.value;
-  select.replaceChildren(select.options[0], ...options.map(name => new Option(name, name)));
+  select.replaceChildren(select.options[0], ...options.map(name => new Option(friendSelectLabel(name), name)));
   if (options.includes(current)) select.value = current;
 }
 const friendFilterSearch = $('friend-filter-search');
@@ -59,7 +75,7 @@ function setFriendCheckOwner(name) {
 
 function refreshFriendFilter() {
   const query = key(friendFilterSearch.value);
-  const matches = friends.filter(name => key(name).includes(query));
+  const matches = friends.filter(name => friendMatches(name,query));
   // Keep the internal selector complete. The visible UI is only a named search and clickable results.
   selectOptions(filter, friends);
   const current = filter.value;
@@ -77,7 +93,7 @@ function refreshFriendFilter() {
       button.type='button';
       const text=make('span',name,'friend-result-name');
       const count=make('small',(totals.get(name)||0)+' 種花','friend-result-count');
-      button.append(text,count);
+      button.append(text);appendLineNote(button,name);button.append(count);
       button.onclick=()=>{openFriendCollection(name);};
       return button;
     }));
@@ -242,6 +258,9 @@ function render() {
   const currentFriend = $('catalog-current-friend');
   currentFriend.hidden = !selected;
   currentFriend.textContent = selected ? '好友：' + selected : '';
+  const overviewNote=$('friend-collection-line-name');
+  overviewNote.textContent=selected?friendLineLabel(selected):'';
+  overviewNote.hidden=!overviewNote.textContent;
   $('friend-back').hidden = !selected;
   $('friend-flower-check-controls').hidden = !selected;
   $('catalog-results').hidden = friendMode && !selected;
@@ -301,6 +320,7 @@ function render() {
       const ownership = make('td');
       for (const person of friends.filter(p => f.owners.has(p))) {
         const button = make('button',person,'owner');
+        appendLineNote(button,person);
         button.type = 'button';
         button.onclick = () => openFriendCollection(person);
         ownership.append(button);
@@ -344,7 +364,7 @@ function createAccountPicker(prefix,onChange=()=>{},max=Infinity) {
   function render() {
     for(const name of selected)if(!friends.includes(name))selected.delete(name);
     const term=key(searchField.value);
-    const matched=term?friends.filter(name=>key(name).includes(term)).sort((a,b)=>{
+    const matched=term?friends.filter(name=>friendMatches(name,term)).sort((a,b)=>{
       const left=key(a),right=key(b);
       return Number(right===term)-Number(left===term)||Number(right.startsWith(term))-Number(left.startsWith(term))||byFriendName(a,b);
     }):[];
@@ -353,7 +373,7 @@ function createAccountPicker(prefix,onChange=()=>{},max=Infinity) {
     for(const name of matched.slice(0,16)){
       const chosen=selected.has(name);
       const button=make('button',(chosen?'✓ ':'＋ ')+name,'account-result');
-      button.type='button';button.disabled=disabled||(!chosen&&selected.size>=max);button.setAttribute('aria-pressed',String(chosen));
+      button.type='button';appendLineNote(button,name);button.disabled=disabled||(!chosen&&selected.size>=max);button.setAttribute('aria-pressed',String(chosen));
       button.onclick=()=>{if(button.disabled)return;chosen?selected.delete(name):selected.add(name);render();onChange();};
       results.append(button);
     }
@@ -374,7 +394,7 @@ function createAccountPicker(prefix,onChange=()=>{},max=Infinity) {
     if(e.key!=='Enter'||e.isComposing)return;
     e.preventDefault();
     const q=key(searchField.value);if(!q||disabled)return;
-    const matches=friends.filter(n=>key(n).includes(q));
+    const matches=friends.filter(n=>friendMatches(n,q));
     const match=matches.find(n=>key(n)===q)||(matches.length===1?matches[0]:'');
     if(match&&(selected.has(match)||selected.size<max)){selected.add(match);render();onChange();}
   };
@@ -575,7 +595,7 @@ function reviewChoiceMatches(kind,raw){
   const aliasMatches=kind==='friend'&&term?new Set(resolveAccountToken(raw)?.accounts||[]):new Set();
   const candidates=kind==='friend'?friends:[...flowers.keys()];
   const rank=name=>key(name)===term?0:key(name).startsWith(term)?1:key(name).includes(term)?2:3;
-  return candidates.filter(name=>!term||(kind==='friend'?(key(name).includes(term)||aliasMatches.has(name)):flowerMatches(name,term)))
+  return candidates.filter(name=>!term||(kind==='friend'?(friendMatches(name,term)||aliasMatches.has(name)):flowerMatches(name,term)))
     .sort((a,b)=>rank(a)-rank(b)||(kind==='friend'?byFriendName(a,b):byName(a,b)));
 }
 function renderReviewChoices(kind){
@@ -588,7 +608,7 @@ function renderReviewChoices(kind){
   $(prefix+'-count').textContent=matches.length?'找到 '+matches.length+' 個'+label:'沒有符合的'+label;
   panel.querySelector('.review-swipe-hint').hidden=matches.length<2;
   track.replaceChildren(...matches.map(name=>{
-    const button=make('button',name,'review-swipe-option');button.type='button';
+    const button=make('button',name,'review-swipe-option');button.type='button';if(kind==='friend')appendLineNote(button,name);
     button.setAttribute('aria-pressed',String(exact(input.value)===name));
     button.onclick=()=>{
       input.value=name;
@@ -801,9 +821,12 @@ function updateFriendManagement() {
   if (friend !== managedFriend) {
     managedFriend = friend;
     renameInput.value = friend;
+    lineNameDirty=false;
     $('friend-flower-search').value = '';
     managementStatus.textContent = '';
   }
+  if(!lineNameDirty)$('friend-line-name').value=friend?lineNameOf(friend):'';
+  $('save-friend-line-name').disabled=!friend||saving||!lineNameDirty;
   const list = $('friend-flowers');
   const term = key($('friend-flower-search').value);
   list.replaceChildren();
@@ -826,6 +849,82 @@ function updateFriendManagement() {
   empty.hidden = Boolean(list.children.length);
 }
 friendSelect.onchange = updateFriendManagement;
+$('friend-line-name').oninput=()=>{
+  lineNameDirty=exact($('friend-line-name').value)!==lineNameOf(friendSelect.value);
+  $('save-friend-line-name').disabled=!friendSelect.value||!lineNameDirty||saving;
+};
+$('save-friend-line-name').onclick=async()=>{
+  const friend=friendSelect.value,note=exact($('friend-line-name').value);
+  if(!adminToken||!friend||saving||!lineNameDirty)return;
+  if(note.length>80||/[\p{Cc}]/u.test(note)){managementStatus.textContent='請輸入最多 80 字的 LINE 顯示名稱。';return;}
+  if(!confirm(note?'將「'+friend+'」的 LINE 顯示名稱公開為「'+note+'」？':'移除「'+friend+'」的 LINE 備註？'))return;
+  saving=true;$('friend-management-fields').disabled=true;friendSelect.disabled=true;$('review-button').disabled=true;
+  managementStatus.textContent='正在儲存 LINE 備註…';
+  try{
+    await publishRecords([],{lineNames:[[friend,note]]});
+    lineNameDirty=false;load();managementStatus.textContent=note?'已公開 LINE 備註。':'已移除 LINE 備註。';
+  }catch(error){managementStatus.textContent=error.message||'儲存失敗，請重試。';}
+  finally{saving=false;$('friend-management-fields').disabled=false;friendSelect.disabled=false;$('review-button').disabled=false;updateFriendManagement();}
+};
+// The input can retain server prefixes. Match only exact or unambiguous existing accounts.
+// The preview never creates, renames, or guesses accounts.
+function splitServerName(name){
+  const text=exact(name).normalize('NFKC'),match=text.match(/^\s*s\.?\s*(\d+)\s*[.．:：\-]?\s*(.+)$/iu);
+  return match?{server:String(Number(match[1])),name:key(match[2])}:{server:'',name:key(text)};
+}
+function planLineNameImport(raw,accounts){
+  const changes=new Map(),blocked=new Set(),issues=[];
+  for(const [i,row] of raw.split(/\r?\n/u).entries()){
+    if(!row.trim())continue;
+    const fields=row.split(/\t|[➔→]/u).map(exact);
+    if(fields.length!==2||!fields[0]||fields[0].length>80||fields[1].length>80||/[\p{Cc}]/u.test(fields[1])){
+      issues.push('第 '+(i+1)+' 行：格式不正確，請使用「遊戲暱稱 ➔ LINE名稱」。');continue;
+    }
+    const [input,note]=fields;
+    let hits=accounts.filter(name=>exact(name)===input);
+    if(!hits.length){
+      const wanted=splitServerName(input);
+      hits=accounts.filter(name=>{const current=splitServerName(name);return current.name===wanted.name&&(!wanted.server||!current.server||current.server===wanted.server);});
+      if(wanted.server&&hits.some(name=>splitServerName(name).server===wanted.server))hits=hits.filter(name=>splitServerName(name).server===wanted.server);
+    }
+    if(hits.length!==1){issues.push(input+'：'+(hits.length?'有多個相符帳號（'+hits.join('、')+'），請改填完整網站暱稱。':'網站尚無完全相符的帳號。'));continue;}
+    const name=hits[0];
+    if(blocked.has(name))continue;
+    if(changes.has(name)&&changes.get(name)!==note){changes.delete(name);blocked.add(name);issues.push(name+'：同一帳號有不同 LINE 名稱，已略過。');continue;}
+    changes.set(name,note);
+  }
+  return {changes:[...changes],issues};
+}
+const lineImportInput=$('friend-line-import'),lineImportStatus=$('friend-line-import-status');
+let lineImportPlan=null;
+function clearLineImportPreview(){
+  lineImportPlan=null;$('friend-line-import-preview').replaceChildren();$('friend-line-import-save').disabled=true;
+}
+lineImportInput.oninput=()=>{clearLineImportPreview();lineImportStatus.textContent='';};
+$('friend-line-import-check').onclick=()=>{
+  if(!adminToken||saving)return;
+  clearLineImportPreview();
+  const raw=lineImportInput.value;
+  if(raw.length>30000){lineImportStatus.textContent='每次請貼上不超過 30,000 字的對照資料。';return;}
+  const plan=planLineNameImport(raw,friends);
+  const changes=plan.changes.filter(([name,note])=>lineNameOf(name)!==note);
+  if(changes.length>200){lineImportStatus.textContent='每次最多修改 200 位好友。';return;}
+  lineImportPlan={raw,changes,issues:plan.issues};
+  const box=$('friend-line-import-preview');
+  for(const [name,note] of changes)box.append(make('div',name+' ➔ '+(note||'（移除備註）'),'friend-line-import-row'));
+  for(const issue of plan.issues)box.append(make('div',issue,'cross-sync-warning'));
+  lineImportStatus.textContent='可更新 '+changes.length+' 個帳號；'+(plan.changes.length-changes.length)+' 個備註相同；'+plan.issues.length+' 個問題未匯入。';
+  $('friend-line-import-save').disabled=!changes.length;
+};
+$('friend-line-import-save').onclick=async()=>{
+  const plan=lineImportPlan;
+  if(!adminToken||saving||!plan?.changes.length||plan.raw!==lineImportInput.value)return;
+  if(!confirm('確認公開更新 '+plan.changes.length+' 個帳號的 LINE 顯示名稱？未匹配的資料不會變更。'))return;
+  saving=true;lineImportInput.disabled=true;$('friend-line-import-check').disabled=true;$('friend-line-import-save').disabled=true;
+  try{await publishRecords([],{lineNames:plan.changes});load();clearLineImportPreview();lineImportStatus.textContent='已更新 '+plan.changes.length+' 個帳號的公開 LINE 備註。'+(plan.issues.length?' 未匹配項目請修正後再比對。':'');}
+  catch(error){lineImportStatus.textContent=error.message||'儲存失敗，請重新比對。';$('friend-line-import-save').disabled=false;}
+  finally{saving=false;lineImportInput.disabled=false;$('friend-line-import-check').disabled=false;updateFriendManagement();}
+};
 $('friend-flower-search').oninput = updateFriendManagement;
 $('friend-flower-search').onkeydown = event => {
   if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
@@ -1149,6 +1248,7 @@ function updateAdminView() {
   $('admin-login').hidden = Boolean(adminToken);
   if (adminToken) setTokenShortcut(false);
   if (['editor','crosssync'].includes(view) && !adminToken) show('catalog');
+  if(!adminToken){lineNameDirty=false;lineImportInput.value='';clearLineImportPreview();lineImportStatus.textContent='';}
   document.dispatchEvent(new Event('flower-admin-updated'));
 }
 $('admin-login').onsubmit = async (event) => {
@@ -1237,7 +1337,7 @@ function appendUpdateHistory(existing, additions, source, time = Date.now()) {
 }
 
 const sharedApi = FLOWER_API + '/contents/flower-shared-data.json';
-const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null, updateHistory:[]});
+const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null, friendLineNames:new Map(), updateHistory:[]});
 let sharedData = emptyShared();
 const seedRecords = [
   ...seed.friends.map(friend => ({friend, flower:''})),
@@ -1337,7 +1437,7 @@ function parseShared(data) {
   const safeNames=(value,max)=>Array.isArray(value)?[...new Set(value.filter(name=>typeof name==='string'&&name.trim()&&name.length<=80).map(exact))].slice(0,max):[];
   const flowerAddedOrder=safeNames(data.flowerAddedOrder,10000);
   const reportFeaturedFlowers=Array.isArray(data.reportFeaturedFlowers)?safeNames(data.reportFeaturedFlowers,60):null;
-  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers, updateHistory:cleanUpdateHistory(data.updateHistory)};
+  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers, friendLineNames:parseFriendLineNames(data.friendLineNames), updateHistory:cleanUpdateHistory(data.updateHistory)};
 }
 
 let sharedReadEpoch=0, hasAuthoritativeShared=false;
@@ -1480,7 +1580,7 @@ $('report-featured-save').onclick=async()=>{
   finally{recallSaving=false;refreshRecallPicker();}
 };
 function serializeShared(data) {
-  return JSON.stringify({...data, flowerRenames:[...data.flowerRenames], flowerGrades:[...data.flowerGrades]});
+  return JSON.stringify({...data, flowerRenames:[...data.flowerRenames], flowerGrades:[...data.flowerGrades], friendLineNames:[...data.friendLineNames]});
 }
 function encodeShared(data) {
   const bytes = new TextEncoder().encode(serializeShared(data));
@@ -1517,7 +1617,7 @@ async function publishRecords(extra = [], edit) {
         throw new Error('無法讀取 GitHub 資料，請確認權杖和 repo 權限。');
       }
       const replacedFriends = new Set(remote.replacedFriends);
-      const metadataOnly = !edit?.oldName && (edit?.cardName || edit?.mergeStockCorrections || Array.isArray(edit?.reportFeaturedFlowers));
+      const metadataOnly = !edit?.oldName && (edit?.cardName || edit?.mergeStockCorrections || Array.isArray(edit?.reportFeaturedFlowers) || Array.isArray(edit?.lineNames));
       let records = metadataOnly ? remote.records : effectiveRecords(remote, readRecords(), extra);
       const flowerRenames = edit?.oldName ? applyFlowerRename(remote, records, edit) : remote.flowerRenames;
       if (edit?.friend) {
@@ -1538,8 +1638,24 @@ async function publishRecords(extra = [], edit) {
       const reportFeaturedFlowers=Array.isArray(edit?.reportFeaturedFlowers)?edit.reportFeaturedFlowers:remote.reportFeaturedFlowers;
       const normalizedFeatured=reportFeaturedFlowers===null?null:
         [...new Set(reportFeaturedFlowers.map(name=>flowerAlias(name,flowerRenames)))];
+      const friendLineNames=new Map(remote.friendLineNames);
+      if(edit?.friend){
+        if(edit.newName){const note=friendLineNames.get(edit.friend);friendLineNames.delete(edit.friend);if(note)friendLineNames.set(edit.newName,note);}
+        else if(!edit.flower)friendLineNames.delete(edit.friend);
+      }
+      if(Array.isArray(edit?.lineNames)){
+        if(edit.lineNames.length>200)throw Error('每次最多修改 200 個 LINE 備註。');
+        const known=new Set(effectiveRecords(remote,[]).map(row=>row.friend));
+        for(const pair of edit.lineNames){
+          if(!Array.isArray(pair)||pair.length!==2||!pair.every(x=>typeof x==='string'&&x.length<=80))throw Error('LINE 備註格式不正確。');
+          const [name,note]=pair.map(exact);
+          if(!known.has(name))throw Error('「'+name+'」尚未發布、已改名或已移除，請重新整理後再比對。');
+          if(/[\p{Cc}]/u.test(note))throw Error('LINE 備註含不支援字元。');
+          if(note)friendLineNames.set(name,note);else friendLineNames.delete(name);
+        }
+      }
       const data = {version:1, records, replacedFriends:[...replacedFriends], flowerRenames, flowerGrades, stockCorrections,
-        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured,updateHistory:remote.updateHistory};
+        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured,friendLineNames,updateHistory:remote.updateHistory};
       if (edit?.oldName) data.records = effectiveRecords(data, []);
       data.flowerAddedOrder=catalogAddedOrder(data);
       // Only actual newly published flower holdings are history entries; metadata and renames aren't.
@@ -1593,7 +1709,7 @@ function renderUpdateHistory() {
   const events = sharedData.updateHistory || [];
   const matching = events.flatMap(event=>{
     const groups = event.groups.map(group=>{
-      const names = !term || key(group.friend).includes(term) ? group.flowers : group.flowers.filter(name=>key(name).includes(term));
+      const names = friendMatches(group.friend,term) ? group.flowers : group.flowers.filter(name=>key(name).includes(term));
       return {...group,flowers:names};
     }).filter(group=>group.flowers.length);
     return groups.length ? [{...event,groups}] : [];
@@ -1612,7 +1728,7 @@ function renderUpdateHistory() {
     for (const group of event.groups) {
       const row=make('section',undefined,'history-group');
       const title=make('div',undefined,'history-group-head');
-      title.append(make('strong',group.friend),make('small','新增 '+group.flowers.length+' 種'));
+      const person=make('div',undefined,'history-friend-name');person.append(make('strong',group.friend));appendLineNote(person,group.friend);title.append(person,make('small','新增 '+group.flowers.length+' 種'));
       row.append(title);
       const addNames = (names,parent)=>{
         const list=make('div',undefined,'history-flowers');

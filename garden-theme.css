@@ -636,3 +636,16 @@ body[data-active-view="crosssync"] .intro{display:none}
 #cross-sync-preview-result:not(:empty){background:#f2f5ed;border-radius:13px;padding:11px;font-size:.86rem;overflow-wrap:anywhere}
 #cross-sync-preview-result details,.cross-sync-item details{margin-top:7px;cursor:pointer}
 #cross-sync-status{font-size:.85rem;color:#536d4e;margin:7px 2px}
+
+/* Optional public LINE display name: secondary to the actual game account. */
+.friend-line-note{display:block;font-size:.73rem;line-height:1.35;font-weight:400;color:#71816c;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#catalog .friend-result .friend-line-note{font-size:.68rem;text-align:center}
+#friend-collection-line-name{margin:0 0 7px;font-size:.82rem;text-align:center}
+#friend-collection-line-name[hidden]{display:none}
+.account-result .friend-line-note,.review-swipe-option .friend-line-note,.owner .friend-line-note{margin-top:2px}
+.history-friend-name{min-width:0;overflow-wrap:anywhere}
+.history-friend-name .friend-line-note{margin-top:2px}
+#friend-line-import-preview:not(:empty){max-height:235px;overflow:auto;overscroll-behavior:contain;border:1px solid #d5dec9;border-radius:12px;margin:8px 0;padding:7px 10px}
+.friend-line-import-row{padding:5px 0;border-bottom:1px solid #e5ebdf;overflow-wrap:anywhere;font-size:.86rem}
+#friend-line-import-preview .cross-sync-warning{margin:5px 0;overflow-wrap:anywhere}
+#friend-line-import-save{margin-top:8px}
