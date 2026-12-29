@@ -1648,18 +1648,31 @@ document.addEventListener('flower-catalog-updated',renderUpdateHistory);
 document.addEventListener('flower-collection-updated',renderUpdateHistory);
 
 // Private admin-only sync panel. The existing GitHub token is used only over HTTPS.
-const crossSyncState={busy:false,pairs:[],preview:null,epoch:0};
+const crossSyncState={busy:false,pairs:[],preview:null,epoch:0,ready:{pairs:false,old:false,new:false}};
 function syncStatus(text){$('cross-sync-status').textContent=text;}
 function syncUIBusy(value){
   crossSyncState.busy=value;
   for(const el of $('cross-sync-page').querySelectorAll('button,input,select'))el.disabled=value;
-  if(!value)$('cross-sync-add').disabled=!crossSyncState.preview;
+  if(!value){
+    const r=crossSyncState.ready,all=r.pairs&&r.old&&r.new;
+    $('cross-sync-old').disabled=!r.pairs||!r.old;
+    $('cross-sync-new').disabled=!r.pairs||!r.new;
+    $('cross-sync-preview').disabled=!all;
+    $('cross-sync-add').disabled=!all||!crossSyncState.preview;
+    $('cross-sync-run').disabled=!r.pairs||!crossSyncState.pairs.length;
+    for(const el of $('cross-sync-list').querySelectorAll('button'))el.disabled=!r.pairs;
+  }
 }
 async function syncUIRequest(action,params={}){
   const base=typeof FLOWER_PUBLIC_CORRECTIONS_URL==='string'&&/^https:\/\//.test(FLOWER_PUBLIC_CORRECTIONS_URL)?FLOWER_PUBLIC_CORRECTIONS_URL.replace(/\/+$/,''):'';
   if(!base||!adminToken)throw new Error('請先使用管理員權杖登入，並確認新 Worker 網址。');
-  const response=await fetch(base+'/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},body:JSON.stringify({action,...params}),signal:AbortSignal.timeout(90000),cache:'no-store'});
-  let data;try{data=await response.json();}catch{throw new Error('同步後端尚未更新或沒有回應。');}
+  const readOnly=['pairs','accounts','list','preview'].includes(action);
+  let response;
+  for(let attempt=0;attempt<(readOnly?2:1);attempt++){
+    try{response=await fetch(base+'/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},body:JSON.stringify({action,...params}),signal:AbortSignal.timeout(readOnly?20000:90000),cache:'no-store'});break;}
+    catch{if(attempt===(readOnly?1:0))throw new Error('同步 Worker 連線中斷或逾時。'+(readOnly?'請重新整理或查看 Worker 記錄。':'結果尚未確認，請先重新整理名單再操作。'));}
+  }
+  let data;try{data=await response.json();}catch{throw new Error('同步 Worker 回應異常（HTTP '+response.status+'）。請檢查部署及 Worker 記錄。');}
   if(!response.ok||data.version!==1)throw new Error(data.error||'同步後端尚未更新或無法連線。');
   return data;
 }
@@ -1667,12 +1680,12 @@ function syncUITime(at){return at?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asi
 function syncUIRender(){
   const box=$('cross-sync-list');
   box.replaceChildren();
-  if(!crossSyncState.pairs.length)box.append(make('p','尚未設定跨站好友。','cross-sync-help'));
+  if(!crossSyncState.pairs.length)box.append(make('p',crossSyncState.ready.pairs?'尚未設定跨站好友。':'尚未成功載入連動名單。','cross-sync-help'));
   for(const p of crossSyncState.pairs){
     const item=make('article',undefined,'cross-sync-item');
     const names=make('div',undefined,'cross-sync-names');
     names.append(make('strong',p.oldName),make('span','↔'),make('strong',p.newName));
-    item.append(names,make('p','最近檢查：'+syncUITime(p.checkedAt)+'｜上次新增 '+p.lastAdded+' 朵','cross-sync-help'));
+    item.append(names,make('p','最近狀態更新：'+syncUITime(p.checkedAt)+'｜上次新增 '+p.lastAdded+' 朵','cross-sync-help'));
     if(p.error)item.append(make('p',p.error,'cross-sync-warning'));
     const pending=[...p.pendingOld.map(n=>'待同步至舊站：'+n),...p.pendingNew.map(n=>'待同步至新站：'+n)];
     if(pending.length){
@@ -1680,7 +1693,7 @@ function syncUIRender(){
       const list=make('ul');pending.forEach(n=>list.append(make('li',n)));d.append(list);item.append(d);
     }
     const button=make('button','取消連動','cross-sync-unlink');button.type='button';button.disabled=crossSyncState.busy;
-    button.onclick=()=>{if(confirm('確定取消「'+p.oldName+' ↔ '+p.newName+'」的連動？原本兩邊的收藏都會保留。'))syncUIAction(async()=>{await syncUIRequest('remove',{id:p.id});await syncUIRefresh();syncStatus('已取消配對；兩站原有收藏保留。');});};
+    button.onclick=()=>{if(confirm('確定取消「'+p.oldName+' ↔ '+p.newName+'」的連動？原本兩邊的收藏都會保留。'))syncUIAction(async()=>{await syncUIRequest('remove',{id:p.id});if(await syncUIRefresh())syncStatus('已取消配對；兩站原有收藏保留。');});};
     item.append(button);box.append(item);
   }
 }
@@ -1693,12 +1706,30 @@ function syncUIOptions(id,names,field){
   if([...el.options].some(o=>o.value===last))el.value=last;
 }
 async function syncUIRefresh(){
-  const data=await syncUIRequest('list');
-  if(!adminToken||view!=='crosssync')return;
-  crossSyncState.pairs=data.pairs;
-  syncUIOptions('cross-sync-old',data.oldNames,'oldName');
-  syncUIOptions('cross-sync-new',data.newNames,'newName');
-  syncUIClearPreview();syncUIRender();
+  syncUIClearPreview();
+  const epoch=crossSyncState.epoch;
+  const results=await Promise.allSettled([syncUIRequest('pairs'),syncUIRequest('accounts',{side:'old'}),syncUIRequest('accounts',{side:'new'})]);
+  if(!adminToken||view!=='crosssync'||epoch!==crossSyncState.epoch)return false;
+  const keys=['pairs','old','new'],labels=['已連動名單','舊站好友','新站好友'],errors=[];
+  results.forEach((r,i)=>{
+    crossSyncState.ready[keys[i]]=r.status==='fulfilled';
+    if(r.status==='rejected')errors.push(labels[i]+'：'+(r.reason?.message||'載入失敗'));
+  });
+  if(crossSyncState.ready.pairs)crossSyncState.pairs=results[0].value.pairs;
+  for(let i=1;i<=2;i++){
+    const side=keys[i],id='cross-sync-'+side,note=$(id+'-note');
+    if(crossSyncState.ready[side]&&crossSyncState.ready.pairs){
+      const names=results[i].value.names;
+      syncUIOptions(id,names,side+'Name');
+      const count=$(id).options.length-1;
+      note.textContent='共 '+names.length+' 位好友，'+count+' 位尚未連動。';
+    }else{
+      note.textContent=crossSyncState.ready[side]?'待載入已連動名單後才能選擇。':'好友名單未載入，請重新整理。';
+    }
+  }
+  syncUIRender();
+  if(errors.length){syncStatus(errors.join('；'));return false;}
+  return true;
 }
 async function syncUIAction(fn){
   if(crossSyncState.busy||!adminToken)return;
@@ -1712,9 +1743,9 @@ const syncOpen=$('cross-sync-open');
 syncOpen.onclick=()=>{
   if(!adminToken)return;
   adminPanel.close();show('crosssync');window.scrollTo({top:0,behavior:'auto'});
-  syncUIAction(async()=>{await syncUIRefresh();syncStatus('同步名單已載入。');});
+  syncUIAction(async()=>{if(await syncUIRefresh())syncStatus('同步名單已載入。');});
 };
-$('cross-sync-reload').onclick=()=>syncUIAction(async()=>{await syncUIRefresh();syncStatus('同步名單已更新。');});
+$('cross-sync-reload').onclick=()=>syncUIAction(async()=>{if(await syncUIRefresh())syncStatus('同步名單已更新。');});
 $('cross-sync-old').onchange=syncUIClearPreview;
 $('cross-sync-new').onchange=syncUIClearPreview;
 $('cross-sync-preview').onclick=()=>syncUIAction(async()=>{
@@ -1740,19 +1771,19 @@ $('cross-sync-add').onclick=()=>syncUIAction(async()=>{
   if(!confirm('確定連動「'+p.oldName+' ↔ '+p.newName+'」？'+(backfill?'首次會互補目前差異的花。':'只同步之後新增的花。')+' 不會刪除既有收藏。')){syncStatus('已取消。');return;}
   await syncUIRequest('add',{oldName:p.oldName,newName:p.newName,backfill});
   $('cross-sync-backfill').checked=false;
-  await syncUIRefresh();syncStatus('已建立連動。定時同步將自動處理，亦可點「立即同步」。');
+  if(await syncUIRefresh())syncStatus('已建立連動。定時同步將自動處理，亦可點「立即同步」。');
 });
 $('cross-sync-run').onclick=()=>syncUIAction(async()=>{
   if(!crossSyncState.pairs.length)throw new Error('請先建立好友連動。');
   const result=await syncUIRequest('run');
   if(!adminToken||view!=='crosssync')return;
-  crossSyncState.pairs=result.pairs;syncUIRender();
+  crossSyncState.pairs=result.pairs;crossSyncState.ready.pairs=true;syncUIRender();
   const pending=result.pairs.reduce((n,p)=>n+p.pendingOld.length+p.pendingNew.length,0);
   syncStatus('本次舊站新增 '+result.addedOld+' 筆，新站新增 '+result.addedNew+' 筆；'+pending+' 筆等待同步。');
   await refreshShared();
 });
 document.addEventListener('flower-admin-updated',()=>{
-  if(!adminToken){crossSyncState.epoch++;crossSyncState.busy=false;crossSyncState.pairs=[];crossSyncState.preview=null;$('cross-sync-list').replaceChildren();$('cross-sync-preview-result').replaceChildren();$('cross-sync-old').replaceChildren(new Option('請選擇好友',''));$('cross-sync-new').replaceChildren(new Option('請選擇好友',''));syncStatus('');syncUIBusy(false);}
+  if(!adminToken){crossSyncState.epoch++;crossSyncState.busy=false;crossSyncState.pairs=[];crossSyncState.preview=null;crossSyncState.ready={pairs:false,old:false,new:false};$('cross-sync-old-note').textContent='';$('cross-sync-new-note').textContent='';$('cross-sync-list').replaceChildren();$('cross-sync-preview-result').replaceChildren();$('cross-sync-old').replaceChildren(new Option('請選擇好友',''));$('cross-sync-new').replaceChildren(new Option('請選擇好友',''));syncStatus('');syncUIBusy(false);}
 });
 
 load();
