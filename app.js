@@ -50,9 +50,9 @@ function parseFriendLineNames(value) {
 }
 function lineNameOf(name){return sharedData.friendLineNames.get(exact(name))||'';}
 function friendMatches(name,term){return !term||key(name).includes(term)||key(lineNameOf(name)).includes(term);}
-function friendLineLabel(name){const note=lineNameOf(name);return note?'LINE：'+note:'';}
+function friendLineLabel(name){return lineNameOf(name);}
 function appendLineNote(el,name){const note=friendLineLabel(name);if(note)el.append(make('small',note,'friend-line-note'));}
-function friendSelectLabel(name){const note=lineNameOf(name);return note?name+'（LINE：'+note+'）':name;}
+function friendSelectLabel(name){const note=lineNameOf(name);return note?name+'（'+note+'）':name;}
 function selectOptions(select, options) {
   const current = select.value;
   select.replaceChildren(select.options[0], ...options.map(name => new Option(friendSelectLabel(name), name)));
