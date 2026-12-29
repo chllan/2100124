@@ -191,6 +191,7 @@ function show(next) {
   $('editor').hidden = view !== 'editor';
   $('stock-dialog').hidden = view !== 'stock';
   $('report-page').hidden = view !== 'report';
+  $('history-page').hidden = view !== 'history';
   $('report-open').setAttribute('aria-pressed', String(view === 'report'));
   $('stock-open').setAttribute('aria-pressed', String(view === 'stock'));
   document.body.dataset.activeView = view;
@@ -759,7 +760,10 @@ function addRow(name='', friend='', source='', suggestion='', group='') {
   const status=make('span',undefined,'badge');
   row.append(friendInput,flowerInput,status);rows.append(row);return row;
 }
-document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => show(btn.dataset.view));
+document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => {
+  show(btn.dataset.view);
+  if (btn.dataset.view === 'history') { window.scrollTo({top:0,behavior:'smooth'}); fetchUpdateHistory(); }
+});
 for (const button of document.querySelectorAll('[data-clear-search]')) {
   const field = $(button.dataset.clearSearch);
   button.onclick = () => {
@@ -1185,8 +1189,54 @@ $('admin-logout').onclick = () => {
   adminPanel.close();
 };
 
+// Shared chronological log. Keep up to 100 batches / 2,000 flower additions.
+// A batch is saved in the same GitHub commit as the collection records.
+const HISTORY_MAX_BATCHES = 100;
+const HISTORY_MAX_FLOWERS = 2000;
+function cleanUpdateHistory(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  let remaining = HISTORY_MAX_FLOWERS;
+  for (const event of value) {
+    if (result.length >= HISTORY_MAX_BATCHES || !remaining) break;
+    if (!event || !Number.isSafeInteger(event.at) || event.at <= 0 || event.at > 8640000000000000 ||
+        !['public','admin'].includes(event.source) || !Array.isArray(event.groups)) continue;
+    const groups = [];
+    let included = 0;
+    for (const group of event.groups) {
+      if (!group || typeof group.friend !== 'string' || !group.friend.trim() || group.friend.length > 80 ||
+          !Array.isArray(group.flowers)) continue;
+      const names = [...new Set(group.flowers.filter(n => typeof n === 'string' && n.trim() && n.length <= 80))];
+      if (!names.length) continue;
+      const available = remaining - included;
+      if (!available) break;
+      const kept = names.slice(0, available);
+      groups.push({friend:group.friend,flowers:kept});
+      included += kept.length;
+    }
+    if (!included) continue;
+    const total = Number.isSafeInteger(event.total) && event.total >= included ? event.total : included;
+    result.push({at:event.at,source:event.source,groups,total});
+    remaining -= included;
+  }
+  return result;
+}
+function appendUpdateHistory(existing, additions, source, time = Date.now()) {
+  const groups = new Map();
+  let total = 0;
+  for (const row of additions) {
+    if (!row.flower) continue;
+    if (!groups.has(row.friend)) groups.set(row.friend,new Set());
+    const names = groups.get(row.friend);
+    if (!names.has(row.flower)) { names.add(row.flower); total++; }
+  }
+  if (!total) return cleanUpdateHistory(existing);
+  // Preserve the full count even if an unusually large admin import exceeds the display cap.
+  return cleanUpdateHistory([{at:time, source, total, groups:[...groups].map(([friend,names])=>({friend,flowers:[...names]}))}, ...(Array.isArray(existing)?existing:[])]);
+}
+
 const sharedApi = FLOWER_API + '/contents/flower-shared-data.json';
-const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null});
+const emptyShared = () => ({version:1, records:[], replacedFriends:[], flowerRenames:new Map(), flowerGrades:new Map(), stockCorrections:[], flowerAddedOrder:[], reportFeaturedFlowers:null, updateHistory:[]});
 let sharedData = emptyShared();
 const seedRecords = [
   ...seed.friends.map(friend => ({friend, flower:''})),
@@ -1286,7 +1336,7 @@ function parseShared(data) {
   const safeNames=(value,max)=>Array.isArray(value)?[...new Set(value.filter(name=>typeof name==='string'&&name.trim()&&name.length<=80).map(exact))].slice(0,max):[];
   const flowerAddedOrder=safeNames(data.flowerAddedOrder,10000);
   const reportFeaturedFlowers=Array.isArray(data.reportFeaturedFlowers)?safeNames(data.reportFeaturedFlowers,60):null;
-  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers};
+  return {version:1, records:data.records, replacedFriends:replacedFriends.map(exact), flowerRenames, flowerGrades, stockCorrections, flowerAddedOrder, reportFeaturedFlowers, updateHistory:cleanUpdateHistory(data.updateHistory)};
 }
 
 let sharedReadEpoch=0, hasAuthoritativeShared=false;
@@ -1488,9 +1538,15 @@ async function publishRecords(extra = [], edit) {
       const normalizedFeatured=reportFeaturedFlowers===null?null:
         [...new Set(reportFeaturedFlowers.map(name=>flowerAlias(name,flowerRenames)))];
       const data = {version:1, records, replacedFriends:[...replacedFriends], flowerRenames, flowerGrades, stockCorrections,
-        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured};
+        flowerAddedOrder:catalogAddedOrder(remote),reportFeaturedFlowers:normalizedFeatured,updateHistory:remote.updateHistory};
       if (edit?.oldName) data.records = effectiveRecords(data, []);
       data.flowerAddedOrder=catalogAddedOrder(data);
+      // Only actual newly published flower holdings are history entries; metadata and renames aren't.
+      if (!metadataOnly && !edit?.oldName && !edit?.friend) {
+        const before = new Set(effectiveRecords(remote, []).filter(r=>r.flower).map(r=>JSON.stringify([r.friend,r.flower])));
+        const added = effectiveRecords(data, []).filter(r=>r.flower&&!before.has(JSON.stringify([r.friend,r.flower])));
+        data.updateHistory = appendUpdateHistory(remote.updateHistory, added, 'admin');
+      }
       const response = await fetch(sharedApi, {
         method:'PUT',
         headers:{...headers,'Content-Type':'application/json'},
@@ -1526,6 +1582,70 @@ $('publish-shared').onclick = async () => {
     status.textContent = error.message || '發布失敗，請重試。';
   }
 };
+// Public read-only history page, no token required. Use real published additions only.
+let historyLimit = 20;
+let historyFreshness = '';
+const historyDate = new Intl.DateTimeFormat('zh-TW', {timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function renderUpdateHistory() {
+  if ($('history-page').hidden) return;
+  const term = key($('history-search').value);
+  const events = sharedData.updateHistory || [];
+  const matching = events.flatMap(event=>{
+    const groups = event.groups.map(group=>{
+      const names = !term || key(group.friend).includes(term) ? group.flowers : group.flowers.filter(name=>key(name).includes(term));
+      return {...group,flowers:names};
+    }).filter(group=>group.flowers.length);
+    return groups.length ? [{...event,groups}] : [];
+  });
+  $('history-status').textContent = historyFreshness || (events.length ? '共 '+matching.length+' 筆更新紀錄（最近 100 次／2,000 筆新增上限）' : '尚無更新紀錄。從新版啟用後的成功新增開始記錄。');
+  $('history-list').replaceChildren();
+  const out = $('history-list');
+  if (!matching.length && events.length) out.append(make('p','找不到符合的更新紀錄。','history-empty'));
+  for (const event of matching.slice(0,historyLimit)) {
+    const card = make('article',undefined,'history-entry');
+    const header = make('div',undefined,'history-entry-head');
+    const stamp = make('time',historyDate.format(event.at));
+    stamp.dateTime = new Date(event.at).toISOString();
+    header.append(stamp,make('span',event.source==='admin'?'管理員更新':'好友自行更新','history-source'));
+    card.append(header);
+    for (const group of event.groups) {
+      const row=make('section',undefined,'history-group');
+      const title=make('div',undefined,'history-group-head');
+      title.append(make('strong',group.friend),make('small','新增 '+group.flowers.length+' 種'));
+      row.append(title);
+      const addNames = (names,parent)=>{
+        const list=make('div',undefined,'history-flowers');
+        names.forEach(name=>list.append(make('span',name)));
+        parent.append(list);
+      };
+      addNames(group.flowers.slice(0,8),row);
+      if(group.flowers.length>8) {
+        const details=make('details',undefined,'history-expand');
+        details.append(make('summary','展開其餘 '+(group.flowers.length-8)+' 種'));
+        addNames(group.flowers.slice(8),details);row.append(details);
+      }
+      card.append(row);
+    }
+    if(!term && event.total>event.groups.reduce((n,g)=>n+g.flowers.length,0)) card.append(make('small','本次實際新增 '+event.total+' 筆；部分較舊明細因儲存上限省略。','history-truncated'));
+    out.append(card);
+  }
+  $('history-more').hidden = matching.length<=historyLimit;
+}
+async function fetchUpdateHistory() {
+  const button=$('history-refresh');
+  if (button.disabled) return;
+  button.disabled=true;historyFreshness='正在同步更新紀錄…';renderUpdateHistory();
+  try {
+    await refreshShared();
+    historyFreshness=$('shared-status').textContent.includes('暫時無法')?'暫時無法同步，顯示目前已載入的紀錄。':'';
+  } finally {button.disabled=false;renderUpdateHistory();}
+}
+$('history-search').oninput=()=>{historyLimit=20;renderUpdateHistory();};
+$('history-more').onclick=()=>{historyLimit+=20;renderUpdateHistory();};
+$('history-refresh').onclick=fetchUpdateHistory;
+document.addEventListener('flower-catalog-updated',renderUpdateHistory);
+document.addEventListener('flower-collection-updated',renderUpdateHistory);
+
 load();
 const initialSharedLoad = (async () => {
   const revision = sharedRevision;
