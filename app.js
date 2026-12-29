@@ -181,7 +181,7 @@ function refresh() {
   render();
 }
 function show(next) {
-  view = next === 'editor' && !adminToken ? 'catalog' : next;
+  view = ['editor','crosssync'].includes(next) && !adminToken ? 'catalog' : next;
   if (!ready) return;
   for (const tab of document.querySelectorAll('[data-view]')) {
     if (tab.dataset.view === view) tab.setAttribute('aria-current','page');
@@ -192,6 +192,7 @@ function show(next) {
   $('stock-dialog').hidden = view !== 'stock';
   $('report-page').hidden = view !== 'report';
   $('history-page').hidden = view !== 'history';
+  $('cross-sync-page').hidden = view !== 'crosssync';
   $('report-open').setAttribute('aria-pressed', String(view === 'report'));
   $('stock-open').setAttribute('aria-pressed', String(view === 'stock'));
   document.body.dataset.activeView = view;
@@ -1147,7 +1148,7 @@ function updateAdminView() {
   for (const field of document.querySelectorAll('[data-admin]')) field.hidden = !adminToken;
   $('admin-login').hidden = Boolean(adminToken);
   if (adminToken) setTokenShortcut(false);
-  if (view === 'editor' && !adminToken) show('catalog');
+  if (['editor','crosssync'].includes(view) && !adminToken) show('catalog');
   document.dispatchEvent(new Event('flower-admin-updated'));
 }
 $('admin-login').onsubmit = async (event) => {
@@ -1200,7 +1201,7 @@ function cleanUpdateHistory(value) {
   for (const event of value) {
     if (result.length >= HISTORY_MAX_BATCHES || !remaining) break;
     if (!event || !Number.isSafeInteger(event.at) || event.at <= 0 || event.at > 8640000000000000 ||
-        !['public','admin'].includes(event.source) || !Array.isArray(event.groups)) continue;
+        !['public','admin','sync'].includes(event.source) || !Array.isArray(event.groups)) continue;
     const groups = [];
     let included = 0;
     for (const group of event.groups) {
@@ -1606,7 +1607,7 @@ function renderUpdateHistory() {
     const header = make('div',undefined,'history-entry-head');
     const stamp = make('time',historyDate.format(event.at));
     stamp.dateTime = new Date(event.at).toISOString();
-    header.append(stamp,make('span',event.source==='admin'?'管理員更新':'好友自行更新','history-source'));
+    header.append(stamp,make('span',event.source==='sync'?'跨站同步':event.source==='admin'?'管理員更新':'好友自行更新','history-source'));
     card.append(header);
     for (const group of event.groups) {
       const row=make('section',undefined,'history-group');
@@ -1645,6 +1646,114 @@ $('history-more').onclick=()=>{historyLimit+=20;renderUpdateHistory();};
 $('history-refresh').onclick=fetchUpdateHistory;
 document.addEventListener('flower-catalog-updated',renderUpdateHistory);
 document.addEventListener('flower-collection-updated',renderUpdateHistory);
+
+// Private admin-only sync panel. The existing GitHub token is used only over HTTPS.
+const crossSyncState={busy:false,pairs:[],preview:null,epoch:0};
+function syncStatus(text){$('cross-sync-status').textContent=text;}
+function syncUIBusy(value){
+  crossSyncState.busy=value;
+  for(const el of $('cross-sync-page').querySelectorAll('button,input,select'))el.disabled=value;
+  if(!value)$('cross-sync-add').disabled=!crossSyncState.preview;
+}
+async function syncUIRequest(action,params={}){
+  const base=typeof FLOWER_PUBLIC_CORRECTIONS_URL==='string'&&/^https:\/\//.test(FLOWER_PUBLIC_CORRECTIONS_URL)?FLOWER_PUBLIC_CORRECTIONS_URL.replace(/\/+$/,''):'';
+  if(!base||!adminToken)throw new Error('請先使用管理員權杖登入，並確認新 Worker 網址。');
+  const response=await fetch(base+'/sync',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminToken},body:JSON.stringify({action,...params}),signal:AbortSignal.timeout(90000),cache:'no-store'});
+  let data;try{data=await response.json();}catch{throw new Error('同步後端尚未更新或沒有回應。');}
+  if(!response.ok||data.version!==1)throw new Error(data.error||'同步後端尚未更新或無法連線。');
+  return data;
+}
+function syncUITime(at){return at?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at):'尚未同步';}
+function syncUIRender(){
+  const box=$('cross-sync-list');
+  box.replaceChildren();
+  if(!crossSyncState.pairs.length)box.append(make('p','尚未設定跨站好友。','cross-sync-help'));
+  for(const p of crossSyncState.pairs){
+    const item=make('article',undefined,'cross-sync-item');
+    const names=make('div',undefined,'cross-sync-names');
+    names.append(make('strong',p.oldName),make('span','↔'),make('strong',p.newName));
+    item.append(names,make('p','最近檢查：'+syncUITime(p.checkedAt)+'｜上次新增 '+p.lastAdded+' 朵','cross-sync-help'));
+    if(p.error)item.append(make('p',p.error,'cross-sync-warning'));
+    const pending=[...p.pendingOld.map(n=>'待同步至舊站：'+n),...p.pendingNew.map(n=>'待同步至新站：'+n)];
+    if(pending.length){
+      const d=make('details');d.append(make('summary','待同步 '+pending.length+' 筆'));
+      const list=make('ul');pending.forEach(n=>list.append(make('li',n)));d.append(list);item.append(d);
+    }
+    const button=make('button','取消連動','cross-sync-unlink');button.type='button';button.disabled=crossSyncState.busy;
+    button.onclick=()=>{if(confirm('確定取消「'+p.oldName+' ↔ '+p.newName+'」的連動？原本兩邊的收藏都會保留。'))syncUIAction(async()=>{await syncUIRequest('remove',{id:p.id});await syncUIRefresh();syncStatus('已取消配對；兩站原有收藏保留。');});};
+    item.append(button);box.append(item);
+  }
+}
+function syncUIClearPreview(){
+  crossSyncState.preview=null;$('cross-sync-preview-result').replaceChildren();$('cross-sync-add').disabled=true;
+}
+function syncUIOptions(id,names,field){
+  const el=$(id),last=el.value,used=new Set(crossSyncState.pairs.map(p=>p[field]));
+  el.replaceChildren(new Option('請選擇好友',''),...names.filter(name=>!used.has(name)).map(n=>new Option(n,n)));
+  if([...el.options].some(o=>o.value===last))el.value=last;
+}
+async function syncUIRefresh(){
+  const data=await syncUIRequest('list');
+  if(!adminToken||view!=='crosssync')return;
+  crossSyncState.pairs=data.pairs;
+  syncUIOptions('cross-sync-old',data.oldNames,'oldName');
+  syncUIOptions('cross-sync-new',data.newNames,'newName');
+  syncUIClearPreview();syncUIRender();
+}
+async function syncUIAction(fn){
+  if(crossSyncState.busy||!adminToken)return;
+  syncUIBusy(true);syncStatus('正在處理…');
+  const epoch=crossSyncState.epoch;
+  try{await fn();}
+  catch(error){if(epoch===crossSyncState.epoch)syncStatus(error.message||'同步暫時失敗。');}
+  finally{if(epoch===crossSyncState.epoch)syncUIBusy(false);}
+}
+const syncOpen=$('cross-sync-open');
+syncOpen.onclick=()=>{
+  if(!adminToken)return;
+  adminPanel.close();show('crosssync');window.scrollTo({top:0,behavior:'auto'});
+  syncUIAction(async()=>{await syncUIRefresh();syncStatus('同步名單已載入。');});
+};
+$('cross-sync-reload').onclick=()=>syncUIAction(async()=>{await syncUIRefresh();syncStatus('同步名單已更新。');});
+$('cross-sync-old').onchange=syncUIClearPreview;
+$('cross-sync-new').onchange=syncUIClearPreview;
+$('cross-sync-preview').onclick=()=>syncUIAction(async()=>{
+  const oldName=$('cross-sync-old').value,newName=$('cross-sync-new').value;
+  if(!oldName||!newName)throw new Error('請先選擇兩個網站的好友帳號。');
+  const d=await syncUIRequest('preview',{oldName,newName});
+  if(!adminToken||view!=='crosssync')return;
+  crossSyncState.preview={...d,oldName,newName};
+  const box=$('cross-sync-preview-result');
+  box.replaceChildren(make('strong','舊站 '+d.oldCount+' 種｜新站 '+d.newCount+' 種'));
+  for(const [label,group] of [['新站 → 舊站',d.toOld],['舊站 → 新站',d.toNew]]){
+    const details=make('details');details.append(make('summary',label+'：可補 '+group.missing.length+' 種，未收錄 '+group.unknown.length+' 種'));
+    if(group.missing.length)details.append(make('p',group.missing.join('、')));
+    if(group.unknown.length)details.append(make('p','未收錄（先留待處理）：'+group.unknown.join('、'),'cross-sync-warning'));
+    box.append(details);
+  }
+  syncStatus('比對完成，可以確認是否連動。');
+});
+$('cross-sync-add').onclick=()=>syncUIAction(async()=>{
+  const p=crossSyncState.preview;
+  if(!p||p.oldName!==$('cross-sync-old').value||p.newName!==$('cross-sync-new').value)throw new Error('請先比對這組好友。');
+  const backfill=$('cross-sync-backfill').checked;
+  if(!confirm('確定連動「'+p.oldName+' ↔ '+p.newName+'」？'+(backfill?'首次會互補目前差異的花。':'只同步之後新增的花。')+' 不會刪除既有收藏。')){syncStatus('已取消。');return;}
+  await syncUIRequest('add',{oldName:p.oldName,newName:p.newName,backfill});
+  $('cross-sync-backfill').checked=false;
+  await syncUIRefresh();syncStatus('已建立連動。定時同步將自動處理，亦可點「立即同步」。');
+});
+$('cross-sync-run').onclick=()=>syncUIAction(async()=>{
+  if(!crossSyncState.pairs.length)throw new Error('請先建立好友連動。');
+  const result=await syncUIRequest('run');
+  if(!adminToken||view!=='crosssync')return;
+  crossSyncState.pairs=result.pairs;syncUIRender();
+  const pending=result.pairs.reduce((n,p)=>n+p.pendingOld.length+p.pendingNew.length,0);
+  syncStatus('本次舊站新增 '+result.addedOld+' 筆，新站新增 '+result.addedNew+' 筆；'+pending+' 筆等待同步。');
+  await refreshShared();
+});
+document.addEventListener('flower-admin-updated',()=>{
+  if(!adminToken){crossSyncState.epoch++;crossSyncState.busy=false;crossSyncState.pairs=[];crossSyncState.preview=null;$('cross-sync-list').replaceChildren();$('cross-sync-preview-result').replaceChildren();$('cross-sync-old').replaceChildren(new Option('請選擇好友',''));$('cross-sync-new').replaceChildren(new Option('請選擇好友',''));syncStatus('');syncUIBusy(false);}
+});
 
 load();
 const initialSharedLoad = (async () => {

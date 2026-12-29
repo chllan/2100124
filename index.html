@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&amp;family=Noto+Serif+TC:wght@500;600;700&amp;display=swap">
-<link rel="stylesheet" href="./style.css?v=cat-goose-1"><script defer src="./repo-config.js?v=cat-goose-1"></script><script defer src="./public-corrections-config.js?v=cat-goose-1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=cat-goose-history-1"></script>
+<link rel="stylesheet" href="./style.css?v=cat-goose-1"><script defer src="./repo-config.js?v=cat-goose-1"></script><script defer src="./public-corrections-config.js?v=cat-goose-1"></script><script defer src="./seed.js"></script><script defer src="./app.js?v=cat-goose-cross-sync-1"></script>
 <script defer src="./flower-cards.js?v=cat-goose-1"></script>
 <script defer src="./stock-check.js?v=cat-goose-1"></script>
 <script defer src="./garden-ui.js?v=cat-goose-1"></script>
@@ -142,7 +142,7 @@ body[data-active-view="stock"] .intro{display:none}
 .stock-row{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:end;gap:8px}
 .stock-row img{width:48px;margin:0;aspect-ratio:1;object-fit:contain}
 </style>
-<link rel="stylesheet" href="./garden-theme.css?v=cat-goose-history-1">
+<link rel="stylesheet" href="./garden-theme.css?v=cat-goose-cross-sync-1">
 </head>
 <body>
 <header class="top">
@@ -338,6 +338,21 @@ body[data-active-view="stock"] .intro{display:none}
         <p id="bulk-friend-status" role="status"></p>
       </details></details>
   </section>
+  <section id="cross-sync-page" class="page" hidden>
+    <div class="history-title-row"><h2 class="friend-update-title">跨站同步設定</h2><button type="button" id="cross-sync-reload">重新整理</button></div>
+    <div class="friend-update-card cross-sync-box">
+      <p class="cross-sync-help">僅配對的好友會雙向同步新增的花。刪除、改名不會跨站傳播。每五分鐘檢查一次，也能立即同步。</p>
+      <label for="cross-sync-old">花花小世界（舊站）</label><select id="cross-sync-old"><option value="">請選擇好友</option></select>
+      <label for="cross-sync-new">貓在看鵝在鬧（新站）</label><select id="cross-sync-new"><option value="">請選擇好友</option></select>
+      <button type="button" id="cross-sync-preview">比對兩邊花冊</button>
+      <div id="cross-sync-preview-result"></div>
+      <label class="cross-sync-check"><input type="checkbox" id="cross-sync-backfill"> 首次同步時也補齊兩邊原有差異</label>
+      <button type="button" class="primary" id="cross-sync-add" disabled>確認建立連動</button>
+    </div>
+    <div class="history-title-row"><h3>已連動的好友</h3><button type="button" id="cross-sync-run">立即同步</button></div>
+    <p id="cross-sync-status" role="status"></p>
+    <div id="cross-sync-list"></div>
+  </section>
   <section id="history-page" class="page" hidden>
     <div class="history-title-row"><h2 class="friend-update-title">大家的更新紀錄</h2><button type="button" id="history-refresh">重新整理</button></div>
     <div class="history-search-box"><label for="history-search">搜尋帳號或花名</label><input type="search" id="history-search" placeholder="輸入遊戲暱稱或花名…" autocomplete="off"></div>
@@ -495,6 +510,7 @@ body[data-active-view="stock"] .intro{display:none}
   </form>
   <p id="admin-login-status" role="status"></p>
   <div class="actions">
+    <button id="cross-sync-open" data-admin hidden type="button">跨站同步設定</button>
     <button id="admin-logout" data-admin hidden type="button">登出</button>
     <button id="publish-shared" data-admin hidden type="button">發布目前好友資料</button>
     <button id="admin-close" type="button">關閉</button>
